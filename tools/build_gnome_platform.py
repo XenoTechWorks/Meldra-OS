@@ -778,7 +778,9 @@ def gi_typelibs_build(pkg: Package, lock: dict, cache: Path, work: Path, output:
     target = stage / "usr/lib/girepository-1.0"
     target.mkdir(parents=True)
     source_dir = HOST_GI.resolve() / "lib/girepository-1.0"
-    wanted = ("GL-1.0", "DBus-1.0", "cairo-1.0", "freetype2-2.0", "fontconfig-2.0", "libxml2-2.0")
+    # The X11 ones serve GdkX11-3.0 (GTK3's X11 backend), which Budgie's panel loads.
+    wanted = ("GL-1.0", "DBus-1.0", "cairo-1.0", "freetype2-2.0", "fontconfig-2.0", "libxml2-2.0",
+              "xlib-2.0", "xfixes-4.0", "xrandr-1.3", "xft-2.0")
     for name in wanted:
         shutil.copy2(source_dir / f"{name}.typelib", target / f"{name}.typelib")
     build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")

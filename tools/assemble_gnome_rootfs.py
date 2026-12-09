@@ -54,6 +54,7 @@ BUDGIE_ONLY = (
     "budgie-desktop", "budgie-session", "budgie-desktop-view", "budgie-backgrounds", "budgie-control-center",
     "labwc", "xwayland", "swayidle", "swaybg", "swaylock", "grim", "slurp", "wlopm", "gammastep",
     "xdg-desktop-portal-gtk", "xdg-desktop-portal-wlr",   # budgie-portals.conf: gtk, plus wlr for screen capture
+    "mutter",   # only for its org.gnome.mutter settings schema, which budgie-daemon reads
 )
 # budgie-control-center replaces GNOME Settings (and brings its own Tecla).
 GNOME_ONLY = ("gnome-shell", "gnome-backgrounds", "gnome-classic-favorites", "gdm", "xdg-desktop-portal-gnome",
@@ -298,6 +299,8 @@ def main() -> int:
     services = etc / "meldra/services"
     for name in REMOVED_SERVICES:
         (services / name).unlink(missing_ok=True)
+    # The labwc package's own boot-time preview session; Budgie starts labwc from the login screen instead.
+    (services / "30-labwc.service").unlink(missing_ok=True)
     for service in sorted(Path("init/gnome-services").glob("*.service")):
         shutil.copy2(service, services / service.name)
 
