@@ -28,7 +28,7 @@ VERSIONS = {
     "fontconfig": "2.18.2", "harfbuzz": "15.1.0",
     "fribidi": "1.0.18", "cairo": "1.18.6", "pango": "1.58.2",
     "libdrm": "2.4.134", "wayland": "1.26.0",
-    "wayland-protocols": "1.49", "mesa": "26.2.5",
+    "wayland-protocols": "1.49", "mesa": "26.2.8",
     "libxkbcommon": "1.11.0", "eudev": "3.3.0",
     "libevdev": "1.13.4", "mtdev": "1.1.7", "libinput": "1.30.1",
     "seatd": "0.9.3", "libdisplay-info": "0.4.0", "wlroots": "0.19.0",

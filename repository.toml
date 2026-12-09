@@ -84,7 +84,7 @@ dependencies = ["glibc"]
 
 [[package]]
 name = "mesa"
-version = "26.2.5"
+version = "26.2.8"
 status = "built"
 dependencies = ["glibc", "libdrm", "libffi", "expat", "wayland", "wayland-protocols"]
 

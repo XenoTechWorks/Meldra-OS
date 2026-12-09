@@ -533,7 +533,7 @@ def build_wlroots(lock: dict, cache: Path, work: Path, output: Path) -> None:
     dependencies = (
         ("glibc", "2.44"), ("libdrm", "2.4.134"), ("libffi", "3.8.0"),
         ("expat", "2.10.0"), ("wayland", "1.26.0"),
-        ("wayland-protocols", "1.49"), ("mesa", "26.2.5"),
+        ("wayland-protocols", "1.49"), ("mesa", "26.2.8"),
         ("libxkbcommon", "1.11.0"), ("eudev", "3.3.0"),
         ("libevdev", "1.13.4"), ("mtdev", "1.1.7"),
         ("libinput", "1.30.1"), ("pixman", "0.46.4"), ("seatd", "0.9.3"),
