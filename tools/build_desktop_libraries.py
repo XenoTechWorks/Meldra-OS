@@ -188,6 +188,8 @@ def build_autotools(
     environment.update({
         "CC": f"gcc --sysroot={sysroot.resolve()}",
         "CFLAGS": "-O2 -pipe",
+        # Shared dependencies' own NEEDED libraries (freetype's libpng) are found in the sysroot at link time.
+        "LDFLAGS": f"-Wl,-rpath-link,{sysroot.resolve()}/usr/lib -Wl,-rpath-link,{sysroot.resolve()}/lib64",
         "PKG_CONFIG_SYSROOT_DIR": str(sysroot.resolve()),
         "PKG_CONFIG_LIBDIR": ":".join((
             f"{sysroot.resolve()}/usr/lib/pkgconfig",
@@ -199,7 +201,7 @@ def build_autotools(
          "--host=x86_64-unknown-linux-gnu", "--prefix=/usr", *options],
         cwd=build_dir, env=environment, check=True,
     )
-    subprocess.run(["make", "-j8"], cwd=build_dir, env=environment, check=True)
+    subprocess.run(["make", f"-j{os.environ.get('MELDRA_JOBS', '2')}"], cwd=build_dir, env=environment, check=True)
     subprocess.run(
         ["make", "install", f"DESTDIR={stage}"], cwd=build_dir,
         env=environment, check=True,

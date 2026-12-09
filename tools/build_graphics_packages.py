@@ -155,7 +155,7 @@ def build_autotools(
         env=environment,
         check=True,
     )
-    subprocess.run(["make", "-j8"], cwd=build_dir, env=environment, check=True)
+    subprocess.run(["make", f"-j{os.environ.get('MELDRA_JOBS', '2')}"], cwd=build_dir, env=environment, check=True)
     subprocess.run(
         ["make", "install", f"DESTDIR={stage}"], cwd=build_dir, env=environment, check=True
     )
@@ -178,7 +178,7 @@ def build_zlib(
         [str(upstream / "configure"), "--prefix=/usr"], cwd=build_dir,
         env=environment, check=True,
     )
-    subprocess.run(["make", "-j8"], cwd=build_dir, env=environment, check=True)
+    subprocess.run(["make", f"-j{os.environ.get('MELDRA_JOBS', '2')}"], cwd=build_dir, env=environment, check=True)
     subprocess.run(
         ["make", "install", f"DESTDIR={stage}"], cwd=build_dir,
         env=environment, check=True,
