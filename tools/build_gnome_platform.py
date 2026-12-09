@@ -144,6 +144,12 @@ def introspection_cross_file(original):
         lines = [line for line in (gi / "lib/pkgconfig/gobject-introspection-1.0.pc").read_text().splitlines()
                  if not line.startswith(("Requires", "Libs", "Cflags"))]
         (shim / "gobject-introspection-1.0.pc").write_text("\n".join(lines) + "\nLibs:\nCflags:\n")
+        # Some projects ask pkg-config for vapigen (the host's Vala, run through host-programs) for its version.
+        vala = subprocess.run(["flatpak-spawn", "--host", "pkg-config", "--modversion", "vapigen"],
+                              capture_output=True, text=True)
+        if vala.returncode == 0:
+            (shim / "vapigen.pc").write_text(f"Name: vapigen\nDescription: host Vala\nVersion: {vala.stdout.strip()}\n"
+                                             "Libs:\nCflags:\n")
         text = text.replace("pkg_config_libdir = [", f"pkg_config_libdir = ['{shim}', ", 1)
         path.write_text(text, encoding="utf-8")
         # Search only the target's .gir files, never the host's (they are a different glib).
@@ -156,6 +162,7 @@ def introspection_cross_file(original):
         os.environ["XDG_DATA_DIRS"] = f"{root}/usr/share:{mime_only}"
         os.environ["GI_TYPELIB_PATH"] = f"{root}/usr/lib/girepository-1.0:{root}/usr/lib64/girepository-1.0"
         os.environ["GI_GIR_PATH"] = f"{root}/usr/share/gir-1.0"
+        os.environ["MELDRA_VAPIDIR"] = f"{root}/usr/share/vala/vapi"
         # gobject-introspection's own stub .gir files (cairo-1.0, freetype2-2.0, xlib-2.0, ...) describe the C
         # libraries' names only. Meson hands vapigen the sysroot's gir directory, so they must be there too.
         target_gir = root / "usr/share/gir-1.0"
@@ -2286,6 +2293,18 @@ PACKAGES = [
             pattern="usr/bin/gammastep"),
     Package("slurp", ("glibc", "cairo", "libxkbcommon", "wayland", "wayland-protocols"), kind="data",
             options=("-Dman-pages=disabled",), pattern="usr/bin/slurp"),
+    Package(
+        # Budgie 10.10: a GTK3 panel, Raven sidebar and settings, on labwc (Wayland).
+        "budgie-desktop", ("glibc", "glib", "gtk3", "libpeas", "libgee", "gtk-layer-shell", "libgtop", "libnotify",
+                           "gnome-desktop", "gsettings-desktop-schemas", "gnome-settings-daemon", "accountsservice",
+                           "libcanberra", "libxfce4windowing", "upower", "gstreamer", "util-linux", "cairo", "polkit",
+                           "pulseaudio", "alsa-lib", "libx11"),
+        introspect=True, host_programs=("valac", "vapigen"),
+        options=("-Dwith-runtime-dependencies=false", "-Dwith-gtk-doc=false", "-Dwith-oo7=false",
+                 "-Dwith-stateless=false", "-Dlabwc-bindir=/usr/bin", "-Dgsd-libexecdir=/usr/libexec",
+                 "-Dxdp-libexecdir=/usr/libexec", "-Dbudgie-session-libexecdir=/usr/libexec"),
+        pattern="libraven.so*",
+    ),
     # --- Drivers, firmware, Wi-Fi, audio ---
     Package("linux-firmware", (), kind="custom"),
     Package("wireless-regdb", (), kind="custom"),
@@ -3168,7 +3187,9 @@ def host_program_wrappers(work: Path, names: tuple[str, ...]) -> None:
     for name in names:
         wrapper = directory / name
         # flatpak-spawn does not carry the environment over: give vapigen the target's .gir directory itself.
-        extra = '${GI_GIR_PATH:+--girdir="$GI_GIR_PATH"} ' if name == "vapigen" else ""
+        # valac and vapigen also need the target's own .vapi files (libpeas-2, gtk-layer-shell-0, ...).
+        extra = ('${GI_GIR_PATH:+--girdir="$GI_GIR_PATH"} ${MELDRA_VAPIDIR:+--vapidir="$MELDRA_VAPIDIR"} '
+                 if name in ("vapigen", "valac") else "")
         wrapper.write_text(f'#!/bin/sh\nexec flatpak-spawn --host {name} {extra}"$@"\n')
         wrapper.chmod(0o755)
     os.environ["PATH"] = f"{directory}{os.pathsep}{os.environ['PATH']}"
@@ -3369,7 +3390,7 @@ def main() -> int:
             build_host_libxcvt(locks["libxcvt"], args.cache, work)
             if "gnome-control-center" in args.names:
                 build_host_blueprint(pin(lock_data, "blueprint-compiler"), args.cache, work)
-            if {"gnome-shell", "libadwaita"} & set(args.names):   # both compile their stylesheets with sassc
+            if {"gnome-shell", "libadwaita", "budgie-desktop", "budgie-control-center"} & set(args.names):   # SCSS stylesheets
                 build_host_sassc(locks, args.cache, work)
             if args.all or "nautilus" in args.names:
                 build_host_blueprint(lock_data["host_tools"]["blueprint_compiler"], args.cache, work)

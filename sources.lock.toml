@@ -1551,6 +1551,36 @@ url = "https://launchpad.net/intltool/trunk/0.51.0/+download/intltool-0.51.0.tar
 sha256 = "67c74d94196b153b774ab9f89b2fa6c6ba79352407037c8c14d5aeb334e959cd"
 role = "Build-machine tool: gammastep's configure and translations use it"
 
+[gnome.budgie_desktop]
+version = "10.10.4"
+url = "https://github.com/BuddiesOfBudgie/budgie-desktop/releases/download/v10.10.4/budgie-desktop-v10.10.4.tar.xz"
+sha256 = "0b2d480186d306d21427d5fbf11d47bc6e8e401ceb68940eed3b1d1fce92b32b"
+role = "Budgie desktop"
+
+[gnome.budgie_session]
+version = "1.0.1"
+url = "https://github.com/BuddiesOfBudgie/budgie-session/releases/download/v1.0.1/budgie-session-v1.0.1.tar.xz"
+sha256 = "e6d0bf94979af5ab8aa478fd99fcd38bff51616ecdee4b36e5c9ddcb4af8f604"
+role = "Budgie desktop"
+
+[gnome.budgie_desktop_view]
+version = "10.10.3"
+url = "https://github.com/BuddiesOfBudgie/budgie-desktop-view/releases/download/v10.10.3/budgie-desktop-view-v10.10.3.tar.xz"
+sha256 = "22bfebcb8a2377b17264c03e4f23f686c3217166b83381f1136e49da6f785be7"
+role = "Budgie desktop"
+
+[gnome.budgie_backgrounds]
+version = "4.2"
+url = "https://github.com/BuddiesOfBudgie/budgie-backgrounds/releases/download/v4.2/budgie-backgrounds-v4.2-precompiled-jpg.tar.xz"
+sha256 = "5ad92d30cf9bb004596ac705d9afcb978329f7ac2d8fe3791235e0c483caa9fb"
+role = "Budgie desktop"
+
+[gnome.budgie_control_center]
+version = "2.1.3"
+url = "https://github.com/BuddiesOfBudgie/budgie-control-center/releases/download/v2.1.3/budgie-control-center-2.1.3.tar.xz"
+sha256 = "ad173a72bc8e06b9e256589593a9c2853bc46746e74076d0052af0150d14600a"
+role = "Budgie desktop"
+
 [gnome.spirv_headers]
 version = "1.4.363.0+cb42dec3830d"
 url = "https://github.com/KhronosGroup/SPIRV-Headers/archive/cb42dec3830d3ac67fa449ecdc0c0f73d5e74498.tar.gz"
