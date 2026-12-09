@@ -53,4 +53,8 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
 
 - [ ] Get KDE Plasma working, targeting the latest release (believed to be 6.8; verify the current version first).
 
+### M5 — Budgie
+
+- [ ] Get Budgie Desktop working alongside GNOME (it reuses much of the GNOME stack).
+
 Run `make status` to see repository-backed gates rather than subjective percentages.
