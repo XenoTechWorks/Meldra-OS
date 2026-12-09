@@ -801,12 +801,11 @@ def session_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Pat
     require_glibc_elf(binary)
     shutil.copy2("init/pam.d/meldra-session", stage / "etc/pam.d/meldra-session")
     (stage / "usr/libexec/meldra").mkdir(parents=True)
-    start = stage / "usr/libexec/meldra/start-gnome"
-    shutil.copy2("init/start-gnome.sh", start)
-    start.chmod(0o755)
-    inner = stage / "usr/libexec/meldra/gnome-session-inner"
-    shutil.copy2("init/gnome-session-inner.sh", inner)
-    inner.chmod(0o755)
+    # One starter pair per desktop (each ISO's greetd config names its own).
+    for script in ("start-gnome", "gnome-session-inner", "start-budgie", "budgie-session-inner"):
+        target = stage / "usr/libexec/meldra" / script
+        shutil.copy2(f"init/{script}.sh", target)
+        target.chmod(0o755)
     for script in ("network-up", "udhcpc-script"):
         target = stage / "usr/libexec/meldra" / script
         shutil.copy2(f"init/network/{script}.sh", target)

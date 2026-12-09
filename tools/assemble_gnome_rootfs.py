@@ -49,6 +49,18 @@ ROOTS = (
     "xdg-desktop-portal", "xdg-desktop-portal-gnome",
 )
 
+# Budgie (on labwc) instead of GNOME Shell; the GNOME apps, drivers and base services stay the same.
+BUDGIE_ONLY = (
+    "budgie-desktop", "budgie-session", "budgie-desktop-view", "budgie-backgrounds", "budgie-control-center",
+    "labwc", "xwayland", "swayidle", "swaybg", "swaylock", "grim", "slurp", "wlopm", "gammastep",
+)
+GNOME_ONLY = ("gnome-shell", "gnome-backgrounds", "gnome-classic-favorites", "gdm", "xdg-desktop-portal-gnome")
+DESKTOP_ROOTS = {
+    "gnome": ROOTS,
+    "budgie": tuple(name for name in ROOTS if name not in GNOME_ONLY) + BUDGIE_ONLY,
+}
+SESSION_COMMAND = {"gnome": "/usr/libexec/meldra/start-gnome", "budgie": "/usr/libexec/meldra/start-budgie"}
+
 PASSWD = (
     "root:x:0:0:root:/root:/bin/sh\n"
     "messagebus:x:81:81:D-Bus:/var/run/dbus:/bin/false\n"
@@ -66,7 +78,7 @@ GROUP = (
 LIVE_AUTOLOGIN = """
 # meldra-live-autologin (the installer removes this section)
 [initial_session]
-command = "/usr/libexec/meldra/start-gnome"
+command = "{command}"
 user = "meldra"
 """
 
@@ -165,6 +177,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--packages", required=True, type=Path)
+    parser.add_argument("--desktop", choices=sorted(DESKTOP_ROOTS), default="gnome")
     args = parser.parse_args()
     if args.root.exists() and any(args.root.iterdir()):
         parser.error(f"root must be empty: {args.root}")
@@ -172,7 +185,7 @@ def main() -> int:
     root = args.root.resolve()
 
     try:
-        archives = closure(newest_packages(args.packages), ROOTS)
+        archives = closure(newest_packages(args.packages), DESKTOP_ROOTS[args.desktop])
         write_base_configuration(root)
         for archive in dependency_order(archives):
             print(install(archive, root))
@@ -208,6 +221,9 @@ def main() -> int:
     (etc / "group").write_text(GROUP, encoding="utf-8")
     (etc / "machine-id").write_text(uuid.uuid4().hex + "\n", encoding="utf-8")
     (etc / "hostname").write_text("meldra\n", encoding="utf-8")
+    # Which desktop this image runs: the login screen starts it (desktop/meldra-greeter.c).
+    (etc / "meldra").mkdir(exist_ok=True)
+    (etc / "meldra/desktop").write_text(f"{args.desktop}\n", encoding="utf-8")
     (etc / "localtime").symlink_to("../usr/share/zoneinfo/UTC")
     (etc / "timezone").write_text("UTC\n", encoding="utf-8")
     # Login shells; pkexec refuses to run for a user whose shell is not listed here.
@@ -260,7 +276,8 @@ def main() -> int:
     (etc / "shadow").chmod(0o600)
     # The live image logs straight into GNOME; logging out shows the login screen. Installed systems drop this.
     greetd_config = etc / "greetd/config.toml"
-    greetd_config.write_text(greetd_config.read_text(encoding="utf-8") + LIVE_AUTOLOGIN, encoding="utf-8")
+    greetd_config.write_text(greetd_config.read_text(encoding="utf-8")
+                             + LIVE_AUTOLOGIN.format(command=SESSION_COMMAND[args.desktop]), encoding="utf-8")
 
     # Live only: the passwordless live account may run the installer (the installer deletes this rule).
     rules = etc / "polkit-1/rules.d"
@@ -329,7 +346,7 @@ def main() -> int:
         subprocess.run([str(ldconfig), "-r", str(root)], check=True)
 
     size = sum(path.stat().st_size for path in root.rglob("*") if path.is_file() and not path.is_symlink())
-    print(f"assembled GNOME root at {root}: {len(archives)} packages, {size / 1e6:.0f} MB")
+    print(f"assembled {args.desktop} root at {root}: {len(archives)} packages, {size / 1e6:.0f} MB")
     return 0
 
 

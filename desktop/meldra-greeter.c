@@ -19,7 +19,31 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-#define SESSION_COMMAND "/usr/libexec/meldra/start-gnome"
+/* Each Meldra image runs one desktop and names it in /etc/meldra/desktop ("gnome" or "budgie"). */
+typedef struct {
+    const char *name, *command, *session_desktop, *current_desktop;
+} Session;
+
+static const Session SESSIONS[] = {
+    {"gnome", "/usr/libexec/meldra/start-gnome", "XDG_SESSION_DESKTOP=gnome", "XDG_CURRENT_DESKTOP=GNOME"},
+    {"budgie", "/usr/libexec/meldra/start-budgie", "XDG_SESSION_DESKTOP=budgie",
+     "XDG_CURRENT_DESKTOP=Budgie:GNOME"},
+};
+
+static const Session *image_session(void) {
+    gchar *contents = NULL;
+    const Session *chosen = &SESSIONS[0];
+    if (g_file_get_contents("/etc/meldra/desktop", &contents, NULL, NULL)) {
+        g_strstrip(contents);
+        for (size_t i = 0; i < G_N_ELEMENTS(SESSIONS); i++) {
+            if (strcmp(contents, SESSIONS[i].name) == 0) {
+                chosen = &SESSIONS[i];
+            }
+        }
+        g_free(contents);
+    }
+    return chosen;
+}
 
 typedef struct {
     GtkWidget *window, *user, *password, *message, *button;
@@ -162,13 +186,14 @@ static gboolean log_in(Greeter *greeter, const char *user, const char *password)
             builder = request("start_session");
             json_builder_set_member_name(builder, "cmd");
             json_builder_begin_array(builder);
-            json_builder_add_string_value(builder, SESSION_COMMAND);
+            const Session *session = image_session();
+            json_builder_add_string_value(builder, session->command);
             json_builder_end_array(builder);
             json_builder_set_member_name(builder, "env");
             json_builder_begin_array(builder);
             json_builder_add_string_value(builder, "XDG_SESSION_TYPE=wayland");
-            json_builder_add_string_value(builder, "XDG_SESSION_DESKTOP=gnome");
-            json_builder_add_string_value(builder, "XDG_CURRENT_DESKTOP=GNOME");
+            json_builder_add_string_value(builder, session->session_desktop);
+            json_builder_add_string_value(builder, session->current_desktop);
             json_builder_end_array(builder);
             json_builder_end_object(builder);
             started = TRUE;
