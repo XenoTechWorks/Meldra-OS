@@ -57,4 +57,9 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
 
 - [ ] Get Budgie Desktop working alongside GNOME (it reuses much of the GNOME stack).
 
+### Images
+
+Meldra ships **five separate ISOs**, one per desktop: GNOME, KDE Plasma, COSMIC, Budgie and Hyprland. They share
+the base system (Hearth, Kiln, glibc, kernel, drivers); each adds its desktop's packages and profile.
+
 Run `make status` to see repository-backed gates rather than subjective percentages.
