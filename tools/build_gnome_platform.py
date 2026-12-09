@@ -3115,7 +3115,15 @@ def llvm_cross_file(original):
         llvm_config = sysroot.resolve() / "usr/bin/llvm-config"
         if not llvm_config.is_file():
             raise RuntimeError("the sysroot has no llvm-config (is the llvm package from CI in build/packages?)")
-        text = path.read_text().replace("[binaries]\n", f"[binaries]\nllvm-config = '{llvm_config}'\n", 1)
+        # Its RUNPATH ($ORIGIN/../lib) points into the sysroot, whose glibc does not match the build machine's
+        # loader: put the host's libraries first. It still finds its prefix from its own path.
+        host_libs = subprocess.run(["gcc", "-print-file-name=libc.so.6"], capture_output=True, text=True,
+                                   check=True).stdout.strip()
+        wrapper = work / "llvm-config"
+        wrapper.write_text(f"#!/bin/sh\nLD_LIBRARY_PATH='{Path(host_libs).resolve().parent}' "
+                           f"exec '{llvm_config}' \"$@\"\n")
+        wrapper.chmod(0o755)
+        text = path.read_text().replace("[binaries]\n", f"[binaries]\nllvm-config = '{wrapper}'\n", 1)
         path.write_text(text)
         return path
     return make
