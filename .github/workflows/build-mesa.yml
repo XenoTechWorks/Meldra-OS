@@ -36,7 +36,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config make bison flex gawk \
             gettext autoconf automake libtool python3-mako python3-yaml python3-ply python3-packaging \
-            python3-venv texinfo
+            python3-venv texinfo rsync
           echo "gcc:    $(gcc --version | head -1)"
           echo "glibc:  $(ldd --version | head -1)"
           nproc; free -h
@@ -54,6 +54,22 @@ jobs:
           # The LLVM job recorded the files under out/; they are downloaded without that directory.
           (cd build/packages && sed 's| out/| |' SHA256SUMS | sha256sum -c - && rm SHA256SUMS)
           ls -la build/packages
+
+      - name: Install the Linux UAPI headers glibc builds against
+        run: |
+          # From the pinned kernel (sources.lock.toml [linux]); build_glibc.py looks in build/host-tools/musl/include.
+          python3 - > /tmp/linux-pin.sh <<'PY'
+          import tomllib
+          pin = tomllib.load(open("sources.lock.toml", "rb"))["linux"]
+          print(f"url={pin['url']}\nsum={pin['sha256']}\nversion={pin['version']}")
+          PY
+          . /tmp/linux-pin.sh
+          mkdir -p /tmp/linux && cd /tmp/linux
+          curl -fsSL "$url" -o linux.tar.xz
+          echo "$sum  linux.tar.xz" | sha256sum -c -
+          tar -xf linux.tar.xz
+          make -C "linux-$version" ARCH=x86 headers_install INSTALL_HDR_PATH="$GITHUB_WORKSPACE/build/host-tools/musl"
+          ls "$GITHUB_WORKSPACE/build/host-tools/musl/include"
 
       - name: Build glibc and the base graphics libraries
         env:

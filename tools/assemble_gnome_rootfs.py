@@ -55,7 +55,9 @@ BUDGIE_ONLY = (
     "labwc", "xwayland", "swayidle", "swaybg", "swaylock", "grim", "slurp", "wlopm", "gammastep",
     "xdg-desktop-portal-gtk", "xdg-desktop-portal-wlr",   # budgie-portals.conf: gtk, plus wlr for screen capture
 )
-GNOME_ONLY = ("gnome-shell", "gnome-backgrounds", "gnome-classic-favorites", "gdm", "xdg-desktop-portal-gnome")
+# budgie-control-center replaces GNOME Settings (and brings its own Tecla).
+GNOME_ONLY = ("gnome-shell", "gnome-backgrounds", "gnome-classic-favorites", "gdm", "xdg-desktop-portal-gnome",
+              "gnome-control-center")
 DESKTOP_ROOTS = {
     "gnome": ROOTS,
     "budgie": tuple(name for name in ROOTS if name not in GNOME_ONLY) + BUDGIE_ONLY,
