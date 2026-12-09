@@ -2335,8 +2335,18 @@ PACKAGES = [
     ),
     Package(
         # Budgie's session manager (a gnome-session fork) in its builtin mode: no systemd, no ConsoleKit.
-        "budgie-session", ("glibc", "glib", "gtk3", "gnome-desktop", "json-glib", "libice", "libsm", "libx11", "xtrans"),
+        "budgie-session", ("glibc", "glib", "gtk3", "gnome-desktop", "json-glib", "libice", "libsm", "libx11", "xtrans",
+                           "libepoxy", "libxcomposite", "mesa"),
         kind="data",
+        patches=(("tools/meson.build", "db8081e3df1fbc24041d82476e92bd58290ea4bb5a3851442ef4eeecf683d2fa",
+                  "11cef88d9cacfc57ba1252e6ca0238582950e1224f8d37da7bca8f74e51299bb",
+                  "deps = [\n  glib_dep,\n  x11_dep,\n  dependency('gl'),\n  dependency('epoxy'),\n"
+                  "  dependency('xcomposite')\n]\n\nprograms += [['gnome-session-check-accelerated-gl-helper', deps, "
+                  "cflags, session_libexecdir]]\n",
+                  "deps = [\n  glib_dep,\n  x11_dep,\n  dependency('epoxy'),\n  dependency('xcomposite')\n]\n",
+                  "The GLX helper only checks OpenGL for X11 sessions; Meldra runs Budgie on Wayland, and its Mesa has "
+                  "no GLX until the CI build with it lands. Without the helper the checker reports no GLX, which "
+                  "only matters to X11 sessions. Drop this patch once Mesa ships libGL."),),
         options=("-Dsystemd=false", "-Dsystemd_journal=false", "-Dconsolekit=false", "-Dman=false", "-Ddocbook=false"),
         pattern="usr/bin/budgie-session",
     ),
