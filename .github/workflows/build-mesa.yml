@@ -38,7 +38,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config make bison flex gawk \
             gettext autoconf automake libtool python3-mako python3-yaml python3-ply python3-packaging \
-            python3-venv texinfo rsync gperf libwayland-bin libwayland-dev hwdata
+            python3-venv texinfo rsync gperf libwayland-bin libwayland-dev hwdata glslang-tools
           echo "gcc:    $(gcc --version | head -1)"
           echo "glibc:  $(ldd --version | head -1)"
           nproc; free -h
