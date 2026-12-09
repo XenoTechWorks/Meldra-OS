@@ -1332,3 +1332,24 @@ version = "22.1.8"
 url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/llvm-project-22.1.8.src.tar.xz"
 sha256 = "922f1817a0df7b1489272d18134ee0087a8b068828f87ac63b9861b1a9965888"
 role = "LLVM and clang for Mesa (llvmpipe software OpenGL, lavapipe, and later Intel iris/ANV)"
+
+[gnome.spirv_headers]
+version = "1.4.363.0+cb42dec3830d"
+url = "https://github.com/KhronosGroup/SPIRV-Headers/archive/cb42dec3830d3ac67fa449ecdc0c0f73d5e74498.tar.gz"
+sha256 = "117010e525fe36b1ce006e0e58a6e0a3b415aabc9179d912b92737f41f3f994f"
+file = "SPIRV-Headers-cb42dec3830d3ac67fa449ecdc0c0f73d5e74498.tar.gz"
+role = "SPIR-V headers; the commit SPIRV-LLVM-Translator 22.1.8 pins (newer than vulkan-sdk-1.4.363.0)"
+
+[gnome.spirv_tools]
+version = "1.4.363.0"
+url = "https://github.com/KhronosGroup/SPIRV-Tools/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz"
+sha256 = "e6c83a215538fbfd265ccf398d3877985055df1273dbed73912bd05307664688"
+file = "SPIRV-Tools-1.4.363.0.tar.gz"
+role = "SPIR-V optimizer and validator, for Mesa's CLC (Intel iris and ANV)"
+
+[gnome.spirv_llvm_translator]
+version = "22.1.8"
+url = "https://github.com/KhronosGroup/SPIRV-LLVM-Translator/archive/refs/tags/v22.1.8.tar.gz"
+sha256 = "895bca0285fd4118800912a54527c0ae0d0c6e62591e807c3c96c6b342c4c5e2"
+file = "SPIRV-LLVM-Translator-22.1.8.tar.gz"
+role = "LLVMSPIRVLib, matching LLVM 22.1, for Mesa's CLC (Intel iris and ANV)"
