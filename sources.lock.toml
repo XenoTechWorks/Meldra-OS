@@ -1320,6 +1320,12 @@ version = "50.3"
 url = "https://download.gnome.org/sources/orca/50/orca-50.3.tar.xz"
 sha256 = "cc13521037519e06125ec6eb0236ffd52a6d6ff7ef538323f786fca840a3dbda"
 
+[gnome.psutil]
+version = "7.2.2"
+url = "https://files.pythonhosted.org/packages/b5/70/5d8df3b09e25bce090399cf48e452d25c935ab72dad19406c77f4e828045/psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl"
+sha256 = "076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9"
+role = "Process utilities for Budgie's labwc-bridge (abi3 wheel; needs only glibc >= 2.12)"
+
 [gnome.dasbus]
 version = "1.7"
 url = "https://files.pythonhosted.org/packages/e1/b4/4d55b9359bc34d56b29b943b378331dd8aaea6db6d0543e5d97fed4b1af7/dasbus-1.7-py3-none-any.whl"

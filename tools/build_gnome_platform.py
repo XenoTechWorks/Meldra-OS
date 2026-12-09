@@ -1715,6 +1715,20 @@ def pyatspi_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Pat
 
 def dasbus_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
     """dasbus: pure Python, installed from its (hash-pinned, py3-none-any) wheel."""
+    wheel_build(pkg, lock, cache, work, output, "dasbus/__init__.py")
+
+
+def psutil_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """psutil: its hash-pinned abi3 manylinux wheel (a C extension that links only glibc)."""
+    wheel_build(pkg, lock, cache, work, output, "psutil/__init__.py")
+    with tarfile.open(output / f"{pkg.name}-{lock['version']}.kiln") as bundle:
+        extension = [m for m in bundle.getnames() if m.endswith(".so")]
+    if not extension:
+        raise RuntimeError("psutil: compiled extension missing from the wheel")
+
+
+def wheel_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path, check: str) -> None:
+    """Install a hash-pinned wheel into the target's site-packages."""
     unit = work / pkg.name
     unit.mkdir()
     unpacked = python_wheel(lock, cache, unit)
@@ -1722,8 +1736,8 @@ def dasbus_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path
     site.mkdir(parents=True)
     for entry in unpacked.iterdir():
         shutil.copytree(entry, site / entry.name) if entry.is_dir() else shutil.copy2(entry, site / entry.name)
-    if not (site / "dasbus/__init__.py").is_file():
-        raise RuntimeError("dasbus: package not unpacked")
+    if not (site / check).is_file():
+        raise RuntimeError(f"{pkg.name}: package not unpacked")
     build(manifest(unit / "package/root", pkg.name, lock["version"], pkg.deps),
           output / f"{pkg.name}-{lock['version']}.kiln")
 
@@ -2402,6 +2416,7 @@ PACKAGES = [
                                        "elogind"), kind="data",
             options=("-Dsd-bus-provider=libelogind", "-Dsystemd=disabled", "-Dman-pages=disabled"),
             pattern="usr/libexec/xdg-desktop-portal-wlr"),
+    Package("psutil", ("glibc", "python"), kind="custom"),
     # --- Drivers, firmware, Wi-Fi, audio ---
     Package("linux-firmware", (), kind="custom"),
     Package("wireless-regdb", (), kind="custom"),

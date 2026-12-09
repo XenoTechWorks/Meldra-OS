@@ -55,6 +55,7 @@ BUDGIE_ONLY = (
     "labwc", "xwayland", "swayidle", "swaybg", "swaylock", "grim", "slurp", "wlopm", "gammastep",
     "xdg-desktop-portal-gtk", "xdg-desktop-portal-wlr",   # budgie-portals.conf: gtk, plus wlr for screen capture
     "mutter",   # only for its org.gnome.mutter settings schema, which budgie-daemon reads
+    "psutil", "pygobject",   # labwc-bridge (Python) applies Budgie settings to labwc
 )
 # budgie-control-center replaces GNOME Settings (and brings its own Tecla).
 GNOME_ONLY = ("gnome-shell", "gnome-backgrounds", "gnome-classic-favorites", "gdm", "xdg-desktop-portal-gnome",
