@@ -1538,6 +1538,19 @@ url = "https://archive.xfce.org/src/xfce/xfce4-dev-tools/4.20/xfce4-dev-tools-4.
 sha256 = "1fba39a08a0ecc771eaa3a3b6e4272a4f0b9e7c67d0f66e780cd6090cd4466aa"
 role = "Budgie desktop dependency"
 
+[gnome.gammastep]
+version = "2.0.11"
+url = "https://gitlab.com/chinstrap/gammastep/-/archive/v2.0.11/gammastep-v2.0.11.tar.gz"
+sha256 = "e16026b8f21d5e02cfe7cd2f738c80f150c1f06a098e5e47e0fc088244a763bd"
+file = "gammastep-2.0.11.tar.gz"
+role = "Budgie desktop dependency (night light)"
+
+[gnome.intltool]
+version = "0.51.0"
+url = "https://launchpad.net/intltool/trunk/0.51.0/+download/intltool-0.51.0.tar.gz"
+sha256 = "67c74d94196b153b774ab9f89b2fa6c6ba79352407037c8c14d5aeb334e959cd"
+role = "Build-machine tool: gammastep's configure and translations use it"
+
 [gnome.spirv_headers]
 version = "1.4.363.0+cb42dec3830d"
 url = "https://github.com/KhronosGroup/SPIRV-Headers/archive/cb42dec3830d3ac67fa449ecdc0c0f73d5e74498.tar.gz"

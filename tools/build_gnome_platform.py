@@ -69,6 +69,37 @@ class Package:
         self.env = env or {}
 
 
+def wlopm_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """wlopm has a plain Makefile: compile it against the sysroot."""
+    unit = work / pkg.name
+    unit.mkdir()
+    upstream = source(lock, cache, unit / "source")
+    root = desktop.make_sysroot(output, unit, pkg.deps).resolve()
+    stage = unit / "package/root"
+    env = {**os.environ, "CC": f"gcc --sysroot={root}", "CFLAGS": "-O2 -pipe",
+           "LDFLAGS": f"-Wl,-rpath-link,{root}/usr/lib -Wl,-rpath-link,{root}/lib64"}
+    subprocess.run(["make", "wlopm"], cwd=upstream, env=env, check=True)
+    # Its install target writes bash completion into a directory it never creates: install the program alone.
+    (stage / "usr/bin").mkdir(parents=True)
+    shutil.copy2(upstream / "wlopm", stage / "usr/bin/wlopm")
+    require_glibc_elf(stage / "usr/bin/wlopm")
+    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
+
+
+def gammastep_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """gammastep's configure.ac needs intltool (IT_PROG_INTLTOOL): build it for the build machine first."""
+    locks = tomllib.loads(Path("sources.lock.toml").read_text(encoding="utf-8"))["gnome"]
+    tool_unit = work / "host-intltool"
+    tool_unit.mkdir()
+    tool_source = source(locks["intltool"], cache, tool_unit / "source")
+    prefix = tool_unit / "prefix"
+    subprocess.run([str(tool_source / "configure"), f"--prefix={prefix}"], cwd=tool_source, check=True)
+    subprocess.run(["make", "install"], cwd=tool_source, check=True)
+    os.environ["PATH"] = f"{prefix / 'bin'}{os.pathsep}{os.environ['PATH']}"
+    os.environ["ACLOCAL_PATH"] = str(prefix / "share/aclocal")
+    cross_autotools_build(pkg, lock, cache, work, output)
+
+
 def libcap_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
     unit = work / pkg.name
     unit.mkdir()
@@ -2248,6 +2279,11 @@ PACKAGES = [
             options=("-Dman-pages=disabled", "-Dpam=enabled", "-Dgdk-pixbuf=enabled"), pattern="usr/bin/swaylock"),
     Package("grim", ("glibc", "pixman", "libpng", "libjpeg-turbo", "wayland", "wayland-protocols"), kind="data",
             options=("-Dman-pages=disabled", "-Djpeg=enabled"), pattern="usr/bin/grim"),
+    Package("wlopm", ("glibc", "wayland"), kind="custom"),
+    Package("gammastep", ("glibc", "glib", "wayland", "libdrm", "geoclue"), kind="custom",
+            options=("--enable-wayland", "--enable-drm", "--enable-geoclue2", "--disable-randr", "--disable-vidmode",
+                     "--disable-gui", "--disable-apparmor", "--with-systemduserunitdir=no", "--disable-nls"),
+            pattern="usr/bin/gammastep"),
     Package("slurp", ("glibc", "cairo", "libxkbcommon", "wayland", "wayland-protocols"), kind="data",
             options=("-Dman-pages=disabled",), pattern="usr/bin/slurp"),
     # --- Drivers, firmware, Wi-Fi, audio ---
