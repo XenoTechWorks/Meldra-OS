@@ -2346,6 +2346,41 @@ PACKAGES = [
             host_programs=("valac", "vapigen", "intltool"), introspect=True, kind="data",
             pattern="usr/bin/org.buddiesofbudgie.budgie-desktop-view"),
     Package("budgie-backgrounds", (), kind="custom"),
+    Package("libhandy", ("glibc", "glib", "gtk3", "fribidi"), introspect=True, host_programs=("valac", "vapigen"),
+            options=("-Dintrospection=enabled", "-Dvapi=true", "-Dgtk_doc=false", "-Dtests=false", "-Dexamples=false",
+                     "-Dglade_catalog=disabled"),
+            pattern="libhandy-1.so.0*"),
+    Package("gcr3", ("glibc", "glib", "p11-kit", "libgcrypt", "libgpg-error", "gtk3"),
+            # gcr-base-3 and gcr-ui-3 (GTK3; the control center's WWAN panel); no ssh-agent.
+            options=("-Dgtk=true", "-Dintrospection=false", "-Dgtk_doc=false", "-Dssh_agent=false",
+                     "-Dsystemd=disabled"),
+            pattern="libgcr-base-3.so.1*"),
+    Package(
+        # Budgie's settings app (a GNOME Settings fork on GTK3).
+        "budgie-control-center", ("glibc", "glib", "gtk3", "accountsservice", "colord", "cups", "libepoxy", "gcr3",
+                                  "gdk-pixbuf", "gnome-desktop", "gnome-settings-daemon", "gnome-online-accounts",
+                                  "gsettings-desktop-schemas", "libgudev", "ibus", "networkmanager", "libnma",
+                                  "pulseaudio", "libwacom", "libxml2", "modemmanager", "polkit", "libpwquality",
+                                  "upower", "libx11", "libxi", "libcanberra", "libgtop", "gnome-bluetooth", "libhandy",
+                                  "udisks", "colord-gtk", "gsound", "gnutls", "libsecret", "krb5", "alsa-lib",
+                                  # Its bundled Tecla (keyboard layout viewer) subproject is GTK4.
+                                  "gtk", "libadwaita"),
+        # introspect: the sysroot's share/ (polkit's gettext ITS rules) goes on XDG_DATA_DIRS.
+        kind="data", host_programs=("valac", "vapigen"), introspect=True,
+        patches=(
+            ("panels/meson.build", "ece8deb2df444565f7ab5708d9722dedd4d8f4826f44aee77450c564e1fe4602",
+             "5c8be9df8cde7869ee5e21ae56aaf5b88ed3469ea5c3d3d27a2621af19c7f237", "  'printers',\n", "", PRINTERS_WHY),
+            ("shell/cc-panel-loader.c", "206140d5b6d9ad8f51d2ca2bcf53e8fe4f40f04527778702795d2d3eeaad1e24",
+             "ccfdeec6f63ed45548aaba82401b9bf3cfc4aae922c63a8d9c453c8dd3a34d1b",
+             "extern GType cc_printers_panel_get_type (void);\n", "", PRINTERS_WHY),
+            ("shell/cc-panel-loader.c", "ccfdeec6f63ed45548aaba82401b9bf3cfc4aae922c63a8d9c453c8dd3a34d1b",
+             "70f4f03afbeb99ccbb9545740be5ffc79d56f2c1fd9d989a0c21588477452674",
+             '  PANEL_TYPE("printers",         cc_printers_panel_get_type,             NULL),\n', "", PRINTERS_WHY),
+        ),
+        options=("-Dwayland=true", "-Dsnap=false", "-Dmalcontent=false", "-Dssh=false", "-Ddocumentation=false",
+                 "-Dibus=true", "-Dprivileged_group=wheel"),
+        pattern="usr/bin/budgie-control-center",
+    ),
     # --- Drivers, firmware, Wi-Fi, audio ---
     Package("linux-firmware", (), kind="custom"),
     Package("wireless-regdb", (), kind="custom"),
@@ -2444,8 +2479,9 @@ PACKAGES = [
             options=("-Dgoabackend=true", "-Dkerberos=false", "-Dfedora=false", "-Ddocumentation=false", "-Dman=false", "-Dgtk_doc=false",
                      "-Dintrospection=true", "-Dvapi=false"),
             pattern="libgoa-1.0.so.0*"),
-    Package("colord-gtk", ("glibc", "glib", "gtk", "colord", "lcms2"),
-            options=("-Dgtk4=true", "-Dgtk3=false", "-Dgtk2=false", "-Dintrospection=false", "-Dvapi=false",
+    Package("colord-gtk", ("glibc", "glib", "gtk", "gtk3", "colord", "lcms2"),
+            # The GTK3 library too: budgie-control-center's Color panel.
+            options=("-Dgtk4=true", "-Dgtk3=true", "-Dgtk2=false", "-Dintrospection=false", "-Dvapi=false",
                      "-Dtests=false", "-Dman=false", "-Ddocs=false"),
             pattern="libcolord-gtk4.so.1*"),
     # GMP's configure tests are pre-C23 C; GCC 15 defaults to C23 and rejects them ("long long reliability").
