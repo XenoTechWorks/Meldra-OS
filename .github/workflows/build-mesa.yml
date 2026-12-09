@@ -1,0 +1,101 @@
+name: Build Mesa
+
+# Mesa with every driver (including Intel iris, crocus, ANV and hasvk) is too heavy for the maintainer's fanless
+# machine, so CI builds it. The job is self-contained: it takes llvm, spirv-tools, spirv-llvm-translator and
+# gcc-runtime from the newest successful "Build LLVM" run on this branch, builds glibc and Mesa's other
+# dependencies from the pinned sources, then Mesa. Download the meldra-mesa artifact into build/packages.
+on:
+  workflow_dispatch:
+  push:
+    branches: [m1]
+    paths:
+      - .github/workflows/build-mesa.yml
+
+permissions:
+  contents: read
+  actions: read          # to download the LLVM run's artifact
+
+jobs:
+  mesa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      # Actions are pinned to full commit hashes (the tag in the comment is what was resolved).
+      - name: Check out the repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config make bison flex gawk \
+            gettext autoconf automake libtool python3-mako python3-yaml python3-ply python3-packaging \
+            python3-venv texinfo
+          echo "gcc:    $(gcc --version | head -1)"
+          echo "glibc:  $(ldd --version | head -1)"
+          nproc; free -h
+
+      - name: Download LLVM, SPIR-V and gcc-runtime packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build-llvm.yml --branch m1 --status success \
+                --limit 1 --json databaseId --jq '.[0].databaseId')
+          test -n "$run" || { echo "no successful Build LLVM run on m1"; exit 1; }
+          echo "using Build LLVM run $run"
+          mkdir -p build/packages
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name meldra-llvm --dir build/packages
+          (cd build/packages && sha256sum -c SHA256SUMS && rm SHA256SUMS)
+          ls -la build/packages
+
+      - name: Build glibc and the base graphics libraries
+        env:
+          MELDRA_JOBS: 4
+        run: |
+          mkdir -p logs
+          set -o pipefail
+          python3 tools/build_glibc.py 2>&1 | tee logs/glibc.log
+          python3 tools/build_graphics_packages.py --output build/packages 2>&1 | tee logs/graphics.log
+
+      - name: Build Mesa and its GNOME-platform dependencies
+        env:
+          MELDRA_JOBS: 4
+        run: |
+          set -o pipefail
+          # The base step built the older libdrm and software-only Mesa under the same versions: replace them.
+          rm -f build/packages/libdrm-*.kiln build/packages/mesa-*.kiln
+          python3 tools/build_gnome_platform.py elfutils vulkan-headers vulkan-loader libpciaccess libdrm mesa \
+            2>&1 | tee logs/mesa.log
+          mkdir -p out
+          cp build/packages/mesa-*.kiln out/
+          sha256sum out/*.kiln | tee out/SHA256SUMS
+
+      - name: Upload Mesa
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: meldra-mesa
+          path: |
+            out/*.kiln
+            out/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Audit Mesa
+        run: |
+          python3 tools/audit_needed.py out/mesa-*.kiln
+          tar -tf out/mesa-*.kiln | grep -E 'iris|crocus|intel_icd|libvulkan_intel' || { echo "no Intel drivers"; exit 1; }
+
+      - name: Upload the build logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: mesa-build-logs
+          path: logs/
+          if-no-files-found: ignore
+          retention-days: 14
