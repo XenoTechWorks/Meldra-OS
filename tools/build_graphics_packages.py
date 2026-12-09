@@ -217,6 +217,8 @@ def build_wayland(lock: dict, cache: Path, work: Path, output: Path, base_sysroo
     native_build = work / "wayland-native-build"
     run(
         "meson", "setup", str(native_build), str(upstream), f"--prefix={native_prefix}",
+        # A fixed libdir: Debian/Ubuntu's Meson would use lib/x86_64-linux-gnu, which the paths below miss.
+        "--libdir=lib",
         "-Dlibraries=false", "-Dscanner=true", "-Dtests=false", "-Ddocumentation=false",
         "-Ddtd_validation=false",
     )
