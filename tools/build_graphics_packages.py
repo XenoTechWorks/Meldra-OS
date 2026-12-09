@@ -574,6 +574,12 @@ def build_wlroots(lock: dict, cache: Path, work: Path, output: Path) -> None:
     scanner_wrapper.chmod(0o755)
     environment = os.environ.copy()
     environment["PATH"] = f"{native_tools}:{environment['PATH']}"
+    # The pinned native wayland-scanner from build_wayland (same work directory): the build machine's own may be
+    # older than wlroots needs (Ubuntu 24.04 in CI has 1.22).
+    native_wayland = work / "wayland-native"
+    if (native_wayland / "lib/pkgconfig/wayland-scanner.pc").is_file():
+        environment["PATH"] = f"{native_wayland / 'bin'}:{environment['PATH']}"
+        environment["PKG_CONFIG_PATH_FOR_BUILD"] = str(native_wayland / "lib/pkgconfig")
     run(
         "meson", "setup", str(build_dir), str(upstream), "--prefix=/usr",
         "--cross-file", str(cross), "-Dexamples=false", "-Dxwayland=disabled",
