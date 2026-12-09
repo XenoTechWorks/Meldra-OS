@@ -100,9 +100,9 @@ url = "https://github.com/eudev-project/eudev/releases/download/v3.3.0/eudev-3.3
 sha256 = "8fba6e4f49ea4b1938828a3c2e7cc48874816c68621386e527076b6477f5d6ef"
 
 [desktop.mesa]
-version = "26.2.5"
-url = "https://archive.mesa3d.org/mesa-26.2.5.tar.xz"
-sha256 = "794b3d1729075dae7ebd47c7283b7ca0cdb5dec668f7f11cc0a5d82f6138a0a5"
+version = "26.2.8"
+url = "https://archive.mesa3d.org/mesa-26.2.8.tar.xz"
+sha256 = "58878dbad3a4bf7ec29639f5db8e2905631a52169729282a2f2614adf3cecbcf"
 
 [desktop.pixman]
 version = "0.46.4"
