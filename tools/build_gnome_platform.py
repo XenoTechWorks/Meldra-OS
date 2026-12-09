@@ -3380,6 +3380,8 @@ def _meson_build_inner(pkg: Package, lock: dict, cache: Path, work: Path, output
         desktop.cross_file = target_tool_wrappers(pkg)(desktop.cross_file)
     if pkg.rust:
         desktop.cross_file = rust_cross_file(desktop.cross_file)
+    if "llvm" in pkg.deps:
+        desktop.cross_file = llvm_cross_file(desktop.cross_file)
     if pkg.introspect:
         desktop.cross_file = introspection_cross_file(desktop.cross_file)
     try:

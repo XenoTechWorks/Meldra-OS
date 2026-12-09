@@ -12,6 +12,8 @@ on:
       - .github/workflows/build-mesa.yml
       - tools/build_graphics_packages.py
       - tools/build_glibc.py
+      - tools/build_gnome_platform.py
+      - sources.lock.toml
 
 permissions:
   contents: read
