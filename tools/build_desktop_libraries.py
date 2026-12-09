@@ -171,7 +171,7 @@ def build_meson(
 
 def build_autotools(
     lock: dict, name: str, cache: Path, work: Path, output: Path,
-    dependencies: tuple[str, ...], options: tuple[str, ...], pattern: str,
+    dependencies: tuple[str, ...], options: tuple[str, ...], pattern: str, no_relink: bool = False,
 ) -> None:
     archive = output / f"{name}-{lock['version']}.kiln"
     if SKIP_EXISTING and archive.is_file():
@@ -201,6 +201,16 @@ def build_autotools(
          "--host=x86_64-unknown-linux-gnu", "--prefix=/usr", *options],
         cwd=build_dir, env=environment, check=True,
     )
+    if no_relink:
+        # libtool relinks some libraries at install time against their freshly installed dependencies; in a
+        # DESTDIR cross build that relink can pick up a half-written library. The build-time link is final.
+        # Without the relink the build-time rpath (build/.libs) would stay, so libtool writes no rpath at all:
+        # everything lives in /usr/lib, which the loader searches anyway.
+        script = build_dir / "libtool"
+        text = script.read_text().replace("need_relink=yes", "need_relink=no")
+        text = text.replace("hardcode_into_libs=yes", "hardcode_into_libs=no")
+        text = re.sub(r'^hardcode_libdir_flag_spec=.*$', 'hardcode_libdir_flag_spec=""', text, flags=re.M)
+        script.write_text(text)
     subprocess.run(["make", f"-j{os.environ.get('MELDRA_JOBS', '2')}"], cwd=build_dir, env=environment, check=True)
     subprocess.run(
         ["make", "install", f"DESTDIR={stage}"], cwd=build_dir,

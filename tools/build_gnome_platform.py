@@ -51,7 +51,9 @@ def pin(lock_data: dict, name: str) -> dict:
 class Package:
     def __init__(self, name, deps, kind="meson", options=(), pattern=None, post=None, env=None,
                  introspect=False, rust=False, target_tools=None, host_python=False, patches=(),
-                 host_programs=()):
+                 host_programs=(), source_tools=()):
+        # (lock key, path inside that pinned source): build-time scripts put on PATH (xdt-gen-visibility).
+        self.source_tools = tuple(source_tools)
         self.host_programs = tuple(host_programs)  # build-machine programs the sandbox lacks, run on the host
         self.patches = tuple(patches)            # reviewed, hash-checked edits (see apply_recorded_patch)
         self.host_python = host_python           # build scripts import gi (PyGObject): run python3 on the host
@@ -123,6 +125,13 @@ def introspection_cross_file(original):
         os.environ["XDG_DATA_DIRS"] = f"{root}/usr/share:{mime_only}"
         os.environ["GI_TYPELIB_PATH"] = f"{root}/usr/lib/girepository-1.0:{root}/usr/lib64/girepository-1.0"
         os.environ["GI_GIR_PATH"] = f"{root}/usr/share/gir-1.0"
+        # gobject-introspection's own stub .gir files (cairo-1.0, freetype2-2.0, xlib-2.0, ...) describe the C
+        # libraries' names only. Meson hands vapigen the sysroot's gir directory, so they must be there too.
+        target_gir = root / "usr/share/gir-1.0"
+        target_gir.mkdir(parents=True, exist_ok=True)
+        for stub in sorted((gi / "share/gir-1.0").glob("*.gir")):
+            if not (target_gir / stub.name).exists():
+                shutil.copy2(stub, target_gir / stub.name)
         os.environ["GI_CROSS_LAUNCHER"] = (
             f"{loader} --library-path {library_path}")
         os.environ["PATH"] = f"{work}:{os.environ['PATH']}"  # cross-ldd first
@@ -2125,9 +2134,11 @@ PACKAGES = [
         pattern="libvorbisfile.so.3.*",
     ),
     Package(
-        "libcanberra", ("glibc", "libltdl", "libvorbis", "libogg"), kind="autotools",
+        # libcanberra-gtk3: Budgie's notification daemon plays event sounds through it.
+        "libcanberra", ("glibc", "libltdl", "libvorbis", "libogg", "gtk3", "libx11"), kind="autotools",
+        env={"no_relink": "yes"},
         options=("--disable-static", "--enable-shared", "--disable-alsa", "--disable-oss", "--disable-pulse",
-                 "--disable-udev", "--disable-gstreamer", "--disable-gtk", "--disable-gtk3", "--disable-tdb",
+                 "--disable-udev", "--disable-gstreamer", "--disable-gtk", "--enable-gtk3", "--disable-tdb",
                  "--disable-lynx"),
         pattern="libcanberra.so.0.*",
     ),
@@ -2210,6 +2221,35 @@ PACKAGES = [
                  "-Dxkb_output_dir=/var/lib/xkb", "-Ddefault_font_path=/usr/share/fonts"),
         pattern="usr/bin/Xwayland",
     ),
+    # --- Budgie desktop dependencies ---
+    Package("libgee", ("glibc", "glib"), kind="autotools",
+            options=("--disable-static", "--enable-shared", "--disable-introspection"), pattern="libgee-0.8.so.2*"),
+    Package("libpeas", ("glibc", "glib", "libffi"), introspect=True, host_programs=("valac", "vapigen"),
+            options=("-Dlua51=false", "-Dpython3=false", "-Dgjs=false", "-Dintrospection=true", "-Dvapi=true",
+                     "-Dgtk_doc=false"),
+            pattern="libpeas-2.so.0*"),
+    Package("gtk-layer-shell", ("glibc", "gtk3", "wayland", "wayland-protocols"), introspect=True,
+            host_programs=("valac", "vapigen"),
+            options=("-Dintrospection=true", "-Dvapi=true", "-Dtests=false", "-Ddocs=false", "-Dexamples=false"),
+            pattern="libgtk-layer-shell.so.0*"),
+    Package("libxfce4windowing", ("glibc", "gtk3", "gdk-pixbuf", "wayland", "wayland-protocols"), introspect=True,
+            host_programs=("valac", "vapigen"), source_tools=(("xfce4_dev_tools", "scripts/xdt-gen-visibility"),),
+            # Budgie runs on labwc (Wayland); the X11 side would need libwnck.
+            options=("-Dx11=disabled", "-Dwayland=enabled", "-Dintrospection=true", "-Dvala=enabled",
+                     "-Dtests=false"),
+            pattern="libxfce4windowing-0.so.0*"),
+    Package("swayidle", ("glibc", "wayland", "wayland-protocols", "elogind"), kind="data",
+            options=("-Dman-pages=disabled", "-Dlogind=enabled", "-Dlogind-provider=elogind"),
+            pattern="usr/bin/swayidle"),
+    Package("swaybg", ("glibc", "cairo", "gdk-pixbuf", "wayland", "wayland-protocols"), kind="data",
+            options=("-Dman-pages=disabled", "-Dgdk-pixbuf=enabled"), pattern="usr/bin/swaybg"),
+    Package("swaylock", ("glibc", "cairo", "gdk-pixbuf", "libxkbcommon", "wayland", "wayland-protocols",
+                         "linux-pam"), kind="data",
+            options=("-Dman-pages=disabled", "-Dpam=enabled", "-Dgdk-pixbuf=enabled"), pattern="usr/bin/swaylock"),
+    Package("grim", ("glibc", "pixman", "libpng", "libjpeg-turbo", "wayland", "wayland-protocols"), kind="data",
+            options=("-Dman-pages=disabled", "-Djpeg=enabled"), pattern="usr/bin/grim"),
+    Package("slurp", ("glibc", "cairo", "libxkbcommon", "wayland", "wayland-protocols"), kind="data",
+            options=("-Dman-pages=disabled",), pattern="usr/bin/slurp"),
     # --- Drivers, firmware, Wi-Fi, audio ---
     Package("linux-firmware", (), kind="custom"),
     Package("wireless-regdb", (), kind="custom"),
@@ -3091,7 +3131,9 @@ def host_program_wrappers(work: Path, names: tuple[str, ...]) -> None:
     directory.mkdir(exist_ok=True)
     for name in names:
         wrapper = directory / name
-        wrapper.write_text(f'#!/bin/sh\nexec flatpak-spawn --host {name} "$@"\n')
+        # flatpak-spawn does not carry the environment over: give vapigen the target's .gir directory itself.
+        extra = '${GI_GIR_PATH:+--girdir="$GI_GIR_PATH"} ' if name == "vapigen" else ""
+        wrapper.write_text(f'#!/bin/sh\nexec flatpak-spawn --host {name} {extra}"$@"\n')
         wrapper.chmod(0o755)
     os.environ["PATH"] = f"{directory}{os.pathsep}{os.environ['PATH']}"
     # Meson writes its probe files to the temp directory; the sandbox's /tmp is invisible to the host, so
@@ -3101,7 +3143,28 @@ def host_program_wrappers(work: Path, names: tuple[str, ...]) -> None:
     os.environ["TMPDIR"] = str(shared_tmp)
 
 
+def source_tool_path(pkg: Package, cache: Path, work: Path) -> None:
+    """Extract each pinned source a package's build scripts come from and put those scripts on PATH."""
+    locks = tomllib.loads(Path("sources.lock.toml").read_text(encoding="utf-8"))["gnome"]
+    directory = work / "source-tools"
+    directory.mkdir(exist_ok=True)
+    for key, relative in pkg.source_tools:
+        unpacked = work / f"source-tool-{key}"
+        if not unpacked.exists():
+            unpacked.mkdir()
+            source(locks[key], cache, unpacked)
+        top = next(next(unpacked.iterdir()).iterdir())   # <unpacked>/<version>/<archive top directory>
+        script = top / relative
+        target = directory / script.name
+        if not target.exists():
+            target.symlink_to(script)
+            script.chmod(0o755)
+    os.environ["PATH"] = f"{directory}{os.pathsep}{os.environ['PATH']}"
+
+
 def meson_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    if pkg.source_tools:
+        source_tool_path(pkg, cache, work)
     if pkg.host_python:
         host_python_wrapper(work)
     if pkg.host_programs:
@@ -3328,7 +3391,8 @@ def main() -> int:
                     cmake_build(pkg, lock, args.cache, work, args.output)
                 elif pkg.kind == "autotools":
                     desktop.build_autotools(lock, pkg.name, args.cache, work, args.output,
-                                            pkg.deps, pkg.options, pkg.pattern)
+                                            pkg.deps, pkg.options, pkg.pattern,
+                                            no_relink=pkg.env.get("no_relink") == "yes")
                 elif pkg.kind == "custom":
                     globals()[f"{pkg.name.replace('-', '_')}_build"](pkg, lock, args.cache, work, args.output)
                 else:

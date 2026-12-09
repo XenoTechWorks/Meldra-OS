@@ -1465,6 +1465,79 @@ url = "https://www.x.org/releases/individual/xserver/xwayland-24.1.15.tar.xz"
 sha256 = "7311b4bcda22cfc19cb99680eb1c35cfc1ea885981310639f0429fe2948c122e"
 role = "X11 client stack and Xwayland, so X11-only apps run on Wayland desktops (Budgie, KDE, Hyprland)"
 
+[gnome.libgee]
+version = "0.20.8"
+url = "https://download.gnome.org/sources/libgee/0.20/libgee-0.20.8.tar.xz"
+sha256 = "189815ac143d89867193b0c52b7dc31f3aa108a15f04d6b5dca2b6adfad0b0ee"
+role = "Budgie desktop dependency"
+
+[gnome.libpeas]
+version = "2.2.1"
+url = "https://download.gnome.org/sources/libpeas/2.2/libpeas-2.2.1.tar.xz"
+sha256 = "589eca89b437006edf3755478df037c740a2a84cfa5d202dbad6095e828e2488"
+role = "Budgie desktop dependency"
+
+[gnome.gtk_layer_shell]
+version = "0.10.1"
+url = "https://github.com/wmww/gtk-layer-shell/archive/refs/tags/v0.10.1.tar.gz"
+sha256 = "88c3a3e0a5300532f3d368d5df64838a87f1fb85273f22d41df0a6b8d0ec59c6"
+file = "gtk-layer-shell-0.10.1.tar.gz"
+role = "Budgie desktop dependency"
+
+[gnome.libxfce4windowing]
+version = "4.20.7"
+url = "https://archive.xfce.org/src/xfce/libxfce4windowing/4.20/libxfce4windowing-4.20.7.tar.bz2"
+sha256 = "01320b279648ab5b13263f8d260bc5958be599e1eaac77c4503598dfcf96c8bb"
+role = "Budgie desktop dependency"
+
+[gnome.swayidle]
+version = "1.9.1"
+url = "https://github.com/swaywm/swayidle/releases/download/v1.9.1/swayidle-1.9.1.tar.gz"
+sha256 = "6e1655ecba30db14de3df1652ef9dd1db72784946fa65cb222404a87ac825d57"
+file = "swayidle-1.9.1.tar.gz"
+role = "Budgie desktop dependency"
+
+[gnome.swaybg]
+version = "1.2.2"
+url = "https://github.com/swaywm/swaybg/releases/download/v1.2.2/swaybg-1.2.2.tar.gz"
+sha256 = "a6652a0060a0bea3c3318d9d03b6dddac34f6aeca01b883eef9e58281f5202a1"
+file = "swaybg-1.2.2.tar.gz"
+role = "Budgie desktop dependency"
+
+[gnome.swaylock]
+version = "1.8.6"
+url = "https://github.com/swaywm/swaylock/releases/download/v1.8.6/swaylock-1.8.6.tar.gz"
+sha256 = "a15154348fef852fdb224112d137c393c826478b777f63479beb15e8d3812eaf"
+file = "swaylock-1.8.6.tar.gz"
+role = "Budgie desktop dependency"
+
+[gnome.slurp]
+version = "1.5.0"
+url = "https://github.com/emersion/slurp/releases/download/v1.5.0/slurp-1.5.0.tar.gz"
+sha256 = "eeb282b2adc8db5614b852596340b69da6f3954cf6cfbdc4392da509c934208a"
+file = "slurp-1.5.0.tar.gz"
+role = "Budgie desktop dependency"
+
+[gnome.wlopm]
+version = "1.0.0"
+url = "https://git.sr.ht/~leon_plickat/wlopm/archive/v1.0.0.tar.gz"
+sha256 = "15f31bbd855131943397dded3a26003f2f5056e4c6a1a93d35ff7697b3f1e439"
+file = "wlopm-1.0.0.tar.gz"
+role = "Budgie desktop dependency"
+
+[gnome.grim]
+version = "1.4.0"
+url = "https://github.com/emersion/grim/archive/refs/tags/v1.4.0.tar.gz"
+sha256 = "b6786e889ed93568634189a59f6b6429c041bf74883c10e8b6e2ed6772ae7ffb"
+file = "grim-1.4.0.tar.gz"
+role = "Budgie desktop dependency"
+
+[gnome.xfce4_dev_tools]
+version = "4.20.0"
+url = "https://archive.xfce.org/src/xfce/xfce4-dev-tools/4.20/xfce4-dev-tools-4.20.0.tar.bz2"
+sha256 = "1fba39a08a0ecc771eaa3a3b6e4272a4f0b9e7c67d0f66e780cd6090cd4466aa"
+role = "Budgie desktop dependency"
+
 [gnome.spirv_headers]
 version = "1.4.363.0+cb42dec3830d"
 url = "https://github.com/KhronosGroup/SPIRV-Headers/archive/cb42dec3830d3ac67fa449ecdc0c0f73d5e74498.tar.gz"
