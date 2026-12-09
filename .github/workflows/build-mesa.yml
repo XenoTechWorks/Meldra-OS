@@ -41,6 +41,22 @@ jobs:
           echo "glibc:  $(ldd --version | head -1)"
           nproc; free -h
 
+      - name: Install the pinned Meson
+        run: |
+          # The base graphics step runs `meson` from PATH: use the wheel pinned in sources.lock.toml.
+          python3 - > /tmp/meson-pin.sh <<'PY'
+          import tomllib
+          pin = tomllib.load(open("sources.lock.toml", "rb"))["host_tools"]["meson"]
+          print(f"url={pin['url']}\nsum={pin['sha256']}")
+          PY
+          . /tmp/meson-pin.sh
+          wheel="/tmp/$(basename "$url")"
+          curl -fsSL "$url" -o "$wheel"
+          echo "$sum  $wheel" | sha256sum -c -
+          python3 -m pip install --user --break-system-packages --no-deps "$wheel"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/meson" --version
+
       - name: Download LLVM, SPIR-V and gcc-runtime packages
         env:
           GH_TOKEN: ${{ github.token }}
