@@ -75,7 +75,7 @@ jobs:
                          xorgproto xcb-proto xtrans libxau libxcb libx11 libxext libxfixes libxrender libxrandr \
                          libxshmfence libxxf86vm mesa; do
             echo "==> $package"
-            python3 tools/build_gnome_platform.py "$package"
+            python3 tools/build_gnome_platform.py "$package" || exit 1
           done 2>&1 | tee logs/mesa.log
           mkdir -p out
           cp build/packages/mesa-*.kiln out/
