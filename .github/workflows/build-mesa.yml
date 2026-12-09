@@ -63,15 +63,20 @@ jobs:
           python3 tools/build_glibc.py 2>&1 | tee logs/glibc.log
           python3 tools/build_graphics_packages.py --output build/packages 2>&1 | tee logs/graphics.log
 
-      - name: Build Mesa and its GNOME-platform dependencies
+      - name: Build Mesa and its GNOME-platform and X11 dependencies
         env:
           MELDRA_JOBS: 4
         run: |
           set -o pipefail
           # The base step built the older libdrm and software-only Mesa under the same versions: replace them.
           rm -f build/packages/libdrm-*.kiln build/packages/mesa-*.kiln
-          python3 tools/build_gnome_platform.py elfutils vulkan-headers vulkan-loader libpciaccess libdrm mesa \
-            2>&1 | tee logs/mesa.log
+          # One package per run, in dependency order (the package list is not ordered for partial builds).
+          for package in elfutils vulkan-headers vulkan-loader libpciaccess libdrm \
+                         xorgproto xcb-proto xtrans libxau libxcb libx11 libxext libxfixes libxrender libxrandr \
+                         libxshmfence libxxf86vm mesa; do
+            echo "==> $package"
+            python3 tools/build_gnome_platform.py "$package"
+          done 2>&1 | tee logs/mesa.log
           mkdir -p out
           cp build/packages/mesa-*.kiln out/
           sha256sum out/*.kiln | tee out/SHA256SUMS
@@ -90,6 +95,7 @@ jobs:
         run: |
           python3 tools/audit_needed.py out/mesa-*.kiln
           tar -tf out/mesa-*.kiln | grep -E 'iris|crocus|intel_icd|libvulkan_intel' || { echo "no Intel drivers"; exit 1; }
+          tar -tf out/mesa-*.kiln | grep -E 'usr/lib/libGL\.so' || { echo "no GLX libGL"; exit 1; }
 
       - name: Upload the build logs
         if: always()

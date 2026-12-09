@@ -2222,14 +2222,16 @@ PACKAGES = [
     Package(
         "mesa", ("glibc", "libdrm", "libffi", "expat", "wayland", "wayland-protocols", "zlib", "elfutils",
                  "vulkan-loader", "vulkan-headers", "gcc-runtime", "llvm", "libpciaccess", "spirv-tools",
-                 "spirv-llvm-translator"),
+                 "spirv-llvm-translator",
+                 # GLX and X11 Vulkan: X11-only apps and games through Xwayland, budgie-session's GL check.
+                 "libx11", "libxext", "libxfixes", "libxrandr", "libxshmfence", "libxxf86vm", "libxcb"),
         # llvmpipe (fast software OpenGL/GLES, for VMs and unsupported GPUs) and lavapipe ("swrast", software
         # Vulkan) use the CI-built LLVM; softpipe stays as the last resort.
-        options=("-Dplatforms=wayland",
+        options=("-Dplatforms=wayland,x11",
                  # Intel: iris (Gen8+) and crocus (Gen4-7) for OpenGL, anv (Gen9+) and hasvk (Gen7-8) for Vulkan.
                  # Their shaders are compiled by Mesa's own CLC (clang, LLVMSPIRVLib, SPIRV-Tools, all from CI).
                  "-Dgallium-drivers=llvmpipe,softpipe,virgl,radeonsi,zink,nouveau,iris,crocus",
-                 "-Dvulkan-drivers=amd,virtio,swrast,intel,intel_hasvk", "-Dmesa-clc=enabled", "-Dglx=disabled", "-Degl=enabled", "-Dgbm=enabled",
+                 "-Dvulkan-drivers=amd,virtio,swrast,intel,intel_hasvk", "-Dmesa-clc=enabled", "-Dglx=dri", "-Degl=enabled", "-Dgbm=enabled",
                  "-Dgles1=disabled", "-Dgles2=enabled", "-Dopengl=true", "-Dglvnd=disabled",
                  # AMD shaders still compile with Mesa's own ACO, not LLVM.
                  "-Dllvm=enabled", "-Dshared-llvm=enabled", "-Damd-use-llvm=false", "-Ddraw-use-llvm=true",
@@ -2304,6 +2306,13 @@ PACKAGES = [
                  "-Dwith-stateless=false", "-Dlabwc-bindir=/usr/bin", "-Dgsd-libexecdir=/usr/libexec",
                  "-Dxdp-libexecdir=/usr/libexec", "-Dbudgie-session-libexecdir=/usr/libexec"),
         pattern="libraven.so*",
+    ),
+    Package(
+        # Budgie's session manager (a gnome-session fork) in its builtin mode: no systemd, no ConsoleKit.
+        "budgie-session", ("glibc", "glib", "gtk3", "gnome-desktop", "json-glib", "libice", "libsm", "libx11", "xtrans"),
+        kind="data",
+        options=("-Dsystemd=false", "-Dsystemd_journal=false", "-Dconsolekit=false", "-Dman=false", "-Ddocbook=false"),
+        pattern="usr/bin/budgie-session",
     ),
     # --- Drivers, firmware, Wi-Fi, audio ---
     Package("linux-firmware", (), kind="custom"),
@@ -2840,6 +2849,14 @@ PACKAGES = [
             options=("--disable-static", "--enable-shared",), pattern="libfontenc.so.1*"),
     Package("libxfont2", ("glibc", "freetype", "libpng", "libfontenc", "zlib", "xtrans", "xorgproto",), kind="autotools",
             options=("--disable-static", "--enable-shared", "--disable-devel-docs",), pattern="libXfont2.so.2*"),
+    Package("libxxf86vm", ("glibc", "libxext"), kind="autotools", options=("--disable-static", "--enable-shared"),
+            pattern="libXxf86vm.so.1*"),
+    Package("libice", ("glibc", "xtrans", "xorgproto"), kind="autotools",
+            options=("--disable-static", "--enable-shared", "--disable-docs", "--disable-specs"),
+            pattern="libICE.so.6*"),
+    Package("libsm", ("glibc", "libice", "util-linux"), kind="autotools",
+            options=("--disable-static", "--enable-shared", "--disable-docs", "--with-libuuid"),
+            pattern="libSM.so.6*"),
     Package("libxcvt", ("glibc",), pattern="libxcvt.so.0*"),
     Package(
         "cairo", ("glibc", "pixman", "zlib", "libpng", "freetype", "fontconfig", "glib", "libx11", "libxext",

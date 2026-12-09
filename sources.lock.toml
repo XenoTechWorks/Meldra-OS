@@ -1581,6 +1581,24 @@ url = "https://github.com/BuddiesOfBudgie/budgie-control-center/releases/downloa
 sha256 = "ad173a72bc8e06b9e256589593a9c2853bc46746e74076d0052af0150d14600a"
 role = "Budgie desktop"
 
+[gnome.libxxf86vm]
+version = "1.1.7"
+url = "https://www.x.org/releases/individual/lib/libXxf86vm-1.1.7.tar.xz"
+sha256 = "ae50c0f669e0af5a67cc4cd0f54f21d64a64d2660af883e80e95d3fe51b945d8"
+role = "X11 video mode extension; Mesa's GLX needs it"
+
+[gnome.libice]
+version = "1.1.2"
+url = "https://www.x.org/releases/individual/lib/libICE-1.1.2.tar.xz"
+sha256 = "974e4ed414225eb3c716985df9709f4da8d22a67a2890066bc6dfc89ad298625"
+role = "X11 session management (budgie-session)"
+
+[gnome.libsm]
+version = "1.2.6"
+url = "https://www.x.org/releases/individual/lib/libSM-1.2.6.tar.xz"
+sha256 = "be7c0abdb15cbfd29ac62573c1c82e877f9d4047ad15321e7ea97d1e43d835be"
+role = "X11 session management (budgie-session)"
+
 [gnome.spirv_headers]
 version = "1.4.363.0+cb42dec3830d"
 url = "https://github.com/KhronosGroup/SPIRV-Headers/archive/cb42dec3830d3ac67fa449ecdc0c0f73d5e74498.tar.gz"
