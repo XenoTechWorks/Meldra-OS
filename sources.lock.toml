@@ -1333,6 +1333,12 @@ url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/llv
 sha256 = "922f1817a0df7b1489272d18134ee0087a8b068828f87ac63b9861b1a9965888"
 role = "LLVM and clang for Mesa (llvmpipe software OpenGL, lavapipe, and later Intel iris/ANV)"
 
+[gnome.libpciaccess]
+version = "0.18.1"
+url = "https://www.x.org/releases/individual/lib/libpciaccess-0.18.1.tar.xz"
+sha256 = "4af43444b38adb5545d0ed1c2ce46d9608cc47b31c2387fc5181656765a6fa76"
+role = "PCI device access for libdrm's Intel helper"
+
 [gnome.spirv_headers]
 version = "1.4.363.0+cb42dec3830d"
 url = "https://github.com/KhronosGroup/SPIRV-Headers/archive/cb42dec3830d3ac67fa449ecdc0c0f73d5e74498.tar.gz"

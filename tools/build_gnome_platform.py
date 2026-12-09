@@ -2144,9 +2144,13 @@ PACKAGES = [
     ),
     # --- GPU acceleration ---
     Package(
-        # Rebuilt with the AMD, Radeon and Nouveau helper libraries Mesa's hardware drivers need.
-        "libdrm", ("glibc",),
-        options=("-Damdgpu=enabled", "-Dradeon=enabled", "-Dnouveau=enabled", "-Dintel=disabled",
+        # libdrm's Intel helper reads PCI IDs through it.
+        "libpciaccess", ("glibc", "zlib"), options=("-Dzlib=enabled",), pattern="libpciaccess.so.0*",
+    ),
+    Package(
+        # Rebuilt with the AMD, Radeon, Nouveau and Intel helper libraries Mesa's hardware drivers need.
+        "libdrm", ("glibc", "libpciaccess"),
+        options=("-Damdgpu=enabled", "-Dradeon=enabled", "-Dnouveau=enabled", "-Dintel=enabled",
                  "-Dvmwgfx=enabled", "-Dtests=false", "-Dman-pages=disabled", "-Dvalgrind=disabled",
                  "-Dcairo-tests=disabled"),
         pattern="libdrm.so.2*",
@@ -2167,13 +2171,15 @@ PACKAGES = [
     ),
     Package(
         "mesa", ("glibc", "libdrm", "libffi", "expat", "wayland", "wayland-protocols", "zlib", "elfutils",
-                 "vulkan-loader", "vulkan-headers", "gcc-runtime", "llvm"),
+                 "vulkan-loader", "vulkan-headers", "gcc-runtime", "llvm", "libpciaccess", "spirv-tools",
+                 "spirv-llvm-translator"),
         # llvmpipe (fast software OpenGL/GLES, for VMs and unsupported GPUs) and lavapipe ("swrast", software
         # Vulkan) use the CI-built LLVM; softpipe stays as the last resort.
         options=("-Dplatforms=wayland",
-                 "-Dgallium-drivers=llvmpipe,softpipe,virgl,radeonsi,zink,nouveau",
-                 # Intel (iris, anv) also needs mesa-clc (clang, libclc, SPIR-V tools): a later step.
-                 "-Dvulkan-drivers=amd,virtio,swrast", "-Dglx=disabled", "-Degl=enabled", "-Dgbm=enabled",
+                 # Intel: iris (Gen8+) and crocus (Gen4-7) for OpenGL, anv (Gen9+) and hasvk (Gen7-8) for Vulkan.
+                 # Their shaders are compiled by Mesa's own CLC (clang, LLVMSPIRVLib, SPIRV-Tools, all from CI).
+                 "-Dgallium-drivers=llvmpipe,softpipe,virgl,radeonsi,zink,nouveau,iris,crocus",
+                 "-Dvulkan-drivers=amd,virtio,swrast,intel,intel_hasvk", "-Dmesa-clc=enabled", "-Dglx=disabled", "-Degl=enabled", "-Dgbm=enabled",
                  "-Dgles1=disabled", "-Dgles2=enabled", "-Dopengl=true", "-Dglvnd=disabled",
                  # AMD shaders still compile with Mesa's own ACO, not LLVM.
                  "-Dllvm=enabled", "-Dshared-llvm=enabled", "-Damd-use-llvm=false", "-Ddraw-use-llvm=true",
@@ -3156,6 +3162,9 @@ def main() -> int:
     for pkg in PACKAGES:
         desktop.VERSIONS.setdefault(pkg.name, pin(lock_data, pkg.name)["version"])
     desktop.VERSIONS.setdefault("busybox", lock_data["runtime"]["busybox"]["version"])
+    # Built in CI by tools/build_llvm.py (download its meldra-llvm artifact into build/packages).
+    for name in ("llvm", "spirv-headers", "spirv-tools", "spirv-llvm-translator"):
+        desktop.VERSIONS.setdefault(name, locks[name.replace("-", "_")]["version"])
     # Packages built elsewhere (mozjs and gcc-runtime come from CI): use the newest of each as an input.
     import tarfile
     newest = {}
