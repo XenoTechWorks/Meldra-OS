@@ -2380,7 +2380,7 @@ PACKAGES = [
                  "-Dibus=true", "-Dprivileged_group=wheel"),
         pattern="usr/bin/budgie-control-center",
     ),
-    Package("inih", ("glibc",), options=("-Ddefault_library=shared", "-Ddistro_install=true"), pattern="libinih.so.0*"),
+    Package("inih", ("glibc",), options=("-Ddefault_library=shared", "-Ddistro_install=true", "-Dwith_INIReader=false"), pattern="libinih.so.0*"),
     Package("xdg-desktop-portal-gtk", ("glibc", "glib", "gtk3", "gsettings-desktop-schemas", "xdg-desktop-portal",
                                        "fontconfig"), kind="data",
             # GNOME's own settings and wallpaper portals stay with xdg-desktop-portal-gnome (GNOME image only).
