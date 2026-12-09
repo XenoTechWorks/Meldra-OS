@@ -86,18 +86,41 @@ def wlopm_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path)
     build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
-def gammastep_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
-    """gammastep's configure.ac needs intltool (IT_PROG_INTLTOOL): build it for the build machine first."""
-    locks = tomllib.loads(Path("sources.lock.toml").read_text(encoding="utf-8"))["gnome"]
-    tool_unit = work / "host-intltool"
-    tool_unit.mkdir()
-    tool_source = source(locks["intltool"], cache, tool_unit / "source")
-    prefix = tool_unit / "prefix"
-    subprocess.run([str(tool_source / "configure"), f"--prefix={prefix}"], cwd=tool_source, check=True)
-    subprocess.run(["make", "install"], cwd=tool_source, check=True)
+def host_intltool(cache: Path, work: Path) -> None:
+    """Build intltool for the build machine (once per run) and put intltoolize/intltool-merge on PATH."""
+    prefix = work / "host-intltool/prefix"
+    if not (prefix / "bin/intltool-merge").is_file():
+        locks = tomllib.loads(Path("sources.lock.toml").read_text(encoding="utf-8"))["gnome"]
+        (work / "host-intltool").mkdir(exist_ok=True)
+        tool_source = source(locks["intltool"], cache, work / "host-intltool/source")
+        subprocess.run([str(tool_source / "configure"), f"--prefix={prefix}"], cwd=tool_source, check=True)
+        subprocess.run(["make", "install"], cwd=tool_source, check=True)
     os.environ["PATH"] = f"{prefix / 'bin'}{os.pathsep}{os.environ['PATH']}"
     os.environ["ACLOCAL_PATH"] = str(prefix / "share/aclocal")
+
+
+def gammastep_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """gammastep's configure.ac needs intltool (IT_PROG_INTLTOOL)."""
+    host_intltool(cache, work)
     cross_autotools_build(pkg, lock, cache, work, output)
+
+
+def budgie_backgrounds_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """Budgie's precompiled JPEG wallpapers and the list GNOME-style background pickers read."""
+    unit = work / pkg.name
+    unit.mkdir()
+    upstream = source(lock, cache, unit / "source")
+    stage = unit / "package/root"
+    pictures = stage / "usr/share/backgrounds/budgie"
+    pictures.mkdir(parents=True)
+    for picture in sorted(upstream.glob("*.jpg")):
+        shutil.copy2(picture, pictures / picture.name)
+    listing = stage / "usr/share/gnome-background-properties"
+    listing.mkdir(parents=True)
+    shutil.copy2(upstream / "budgie-backgrounds.xml", listing / "budgie-backgrounds.xml")
+    if not any(pictures.iterdir()):
+        raise RuntimeError("budgie-backgrounds: no wallpapers in the archive")
+    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
 def libcap_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
@@ -179,6 +202,10 @@ def introspection_cross_file(original):
 
 def meson_data_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
     """Meson package with no shared library (schemas, data files): no ELF check, `expect` must exist."""
+    if "intltool" in pkg.host_programs:
+        host_intltool(cache, work)
+    if pkg.host_programs:
+        host_program_wrappers(work, pkg.host_programs)
     original = desktop.cross_file
     if pkg.target_tools:
         desktop.cross_file = target_tool_wrappers(pkg)(desktop.cross_file)
@@ -2314,6 +2341,11 @@ PACKAGES = [
         options=("-Dsystemd=false", "-Dsystemd_journal=false", "-Dconsolekit=false", "-Dman=false", "-Ddocbook=false"),
         pattern="usr/bin/budgie-session",
     ),
+    Package("budgie-desktop-view", ("glibc", "glib", "gtk3", "gtk-layer-shell", "libxfce4windowing"),
+            # "intltool" here builds the pinned intltool for the build machine (intltool-merge).
+            host_programs=("valac", "vapigen", "intltool"), introspect=True, kind="data",
+            pattern="usr/bin/org.buddiesofbudgie.budgie-desktop-view"),
+    Package("budgie-backgrounds", (), kind="custom"),
     # --- Drivers, firmware, Wi-Fi, audio ---
     Package("linux-firmware", (), kind="custom"),
     Package("wireless-regdb", (), kind="custom"),
@@ -3202,12 +3234,15 @@ def host_program_wrappers(work: Path, names: tuple[str, ...]) -> None:
     directory = work / "host-programs"
     directory.mkdir(exist_ok=True)
     for name in names:
+        if name == "intltool":   # built for the build machine, not run on the host (see host_intltool)
+            continue
         wrapper = directory / name
         # flatpak-spawn does not carry the environment over: give vapigen the target's .gir directory itself.
         # valac and vapigen also need the target's own .vapi files (libpeas-2, gtk-layer-shell-0, ...).
         extra = ('${GI_GIR_PATH:+--girdir="$GI_GIR_PATH"} ${MELDRA_VAPIDIR:+--vapidir="$MELDRA_VAPIDIR"} '
                  if name in ("vapigen", "valac") else "")
-        wrapper.write_text(f'#!/bin/sh\nexec flatpak-spawn --host {name} {extra}"$@"\n')
+        # After the project's own arguments: its --vapidir (bundled .vapi files) must win over the sysroot's.
+        wrapper.write_text(f'#!/bin/sh\nexec flatpak-spawn --host {name} "$@" {extra}\n')
         wrapper.chmod(0o755)
     os.environ["PATH"] = f"{directory}{os.pathsep}{os.environ['PATH']}"
     # Meson writes its probe files to the temp directory; the sandbox's /tmp is invisible to the host, so
@@ -3237,6 +3272,8 @@ def source_tool_path(pkg: Package, cache: Path, work: Path) -> None:
 
 
 def meson_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    if "intltool" in pkg.host_programs:
+        host_intltool(cache, work)
     if pkg.source_tools:
         source_tool_path(pkg, cache, work)
     if pkg.host_python:
