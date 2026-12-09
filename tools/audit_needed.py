@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Fail if any ELF in a Kiln package records a build path, needs libstdc++/libgcc_s without declaring the
 gcc-runtime package as a dependency, or needs a shared library that neither the package nor its declared
-dependencies (followed transitively, among the packages in build/packages) provide.
+dependencies (followed transitively, among the packages in build/packages and
+the ones being audited) provide.
 
     audit_needed.py [build/packages/*.kiln]
 """
@@ -15,11 +16,15 @@ import tomllib
 from pathlib import Path
 
 
-def library_index(directory: Path) -> tuple[dict[str, set[str]], dict[str, list[str]]]:
+# CI jobs build only some packages, so glibc itself may be absent from the index.
+GLIBC_LIBRARIES = {"ld-linux-x86-64.so.2", "libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0", "librt.so.1"}
+
+
+def library_index(packages: list[Path]) -> tuple[dict[str, set[str]], dict[str, list[str]]]:
     """(library file name -> packages shipping it, package -> declared dependencies) for every package."""
     provides: dict[str, set[str]] = {}
     depends: dict[str, list[str]] = {}
-    for package in sorted(directory.glob("*.kiln")):
+    for package in packages:
         with tarfile.open(package) as bundle:
             meta = tomllib.loads(bundle.extractfile("KILN.toml").read().decode())["package"]
             depends[meta["name"]] = meta.get("dependencies", [])
@@ -41,7 +46,7 @@ def closure(name: str, depends: dict[str, list[str]]) -> set[str]:
 
 def main() -> int:
     packages = [Path(p) for p in sys.argv[1:]] or sorted(Path("build/packages").glob("*.kiln"))
-    provides, depends = library_index(Path("build/packages"))
+    provides, depends = library_index(sorted(Path("build/packages").glob("*.kiln")) + packages)
     bad = 0
     for package in packages:
         with tempfile.TemporaryDirectory() as directory, tarfile.open(package) as bundle:
@@ -67,7 +72,8 @@ def main() -> int:
                         print(f"{package.name}: {path.relative_to(directory)} needs undeclared GCC runtime {needed}")
                         bad += 1
                     reachable = closure(meta["name"], depends)
-                    if not needed.startswith("/") and not provides.get(needed, set()) & reachable:
+                    from_absent_glibc = needed in GLIBC_LIBRARIES and "glibc" in reachable and "glibc" not in depends
+                    if not needed.startswith("/") and not from_absent_glibc and not provides.get(needed, set()) & reachable:
                         owners = ", ".join(sorted(provides.get(needed, ()))) or "no package"
                         print(f"{package.name}: {path.relative_to(directory)} needs {needed}, which no declared "
                               f"dependency provides (shipped by: {owners})")
