@@ -2380,6 +2380,16 @@ PACKAGES = [
                  "-Dibus=true", "-Dprivileged_group=wheel"),
         pattern="usr/bin/budgie-control-center",
     ),
+    Package("inih", ("glibc",), options=("-Ddefault_library=shared", "-Ddistro_install=true"), pattern="libinih.so.0*"),
+    Package("xdg-desktop-portal-gtk", ("glibc", "glib", "gtk3", "gsettings-desktop-schemas", "xdg-desktop-portal",
+                                       "fontconfig"), kind="data",
+            # GNOME's own settings and wallpaper portals stay with xdg-desktop-portal-gnome (GNOME image only).
+            options=("-Dwallpaper=disabled", "-Dsettings=enabled", "-Dappchooser=enabled", "-Dlockdown=enabled"),
+            pattern="usr/libexec/xdg-desktop-portal-gtk"),
+    Package("xdg-desktop-portal-wlr", ("glibc", "pipewire", "wayland", "wayland-protocols", "inih", "mesa", "libdrm",
+                                       "elogind"), kind="data",
+            options=("-Dsd-bus-provider=libelogind", "-Dsystemd=disabled", "-Dman-pages=disabled"),
+            pattern="usr/libexec/xdg-desktop-portal-wlr"),
     # --- Drivers, firmware, Wi-Fi, audio ---
     Package("linux-firmware", (), kind="custom"),
     Package("wireless-regdb", (), kind="custom"),

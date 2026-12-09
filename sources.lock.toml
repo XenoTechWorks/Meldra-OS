@@ -1599,6 +1599,25 @@ url = "https://download.gnome.org/sources/gcr/3.41/gcr-3.41.2.tar.xz"
 sha256 = "bad10f3c553a0e1854649ab59c5b2434da22ca1a54ae6138f1f53961567e1ab7"
 role = "gcr-base-3 for budgie-control-center (alongside gcr 4)"
 
+[gnome.xdg_desktop_portal_gtk]
+version = "1.15.3"
+url = "https://github.com/flatpak/xdg-desktop-portal-gtk/releases/download/1.15.3/xdg-desktop-portal-gtk-1.15.3.tar.xz"
+sha256 = "47a3743d2419a8601e691db37e85bb5fac5ae4b26842177065cd5f22ada23b37"
+role = "Portal backend for Budgie: file chooser, app chooser, print and other dialogs (matches upstream's sha256sum)"
+
+[gnome.xdg_desktop_portal_wlr]
+version = "0.9.0"
+url = "https://github.com/emersion/xdg-desktop-portal-wlr/releases/download/v0.9.0/xdg-desktop-portal-wlr-0.9.0.tar.gz"
+sha256 = "45e5c2d1a80f622892a00c980aca4bc50b6966137886892529f935caf0724172"
+role = "Portal backend for Budgie on labwc: screenshots and screen sharing"
+
+[gnome.inih]
+version = "63"
+url = "https://github.com/benhoyt/inih/archive/refs/tags/r63.tar.gz"
+sha256 = "5d7967de62c5bfdc4f9f5ab06ce44c9e498bae021c7dac5792c0696e76aa9963"
+file = "inih-63.tar.gz"
+role = "INI parser for xdg-desktop-portal-wlr"
+
 [gnome.libice]
 version = "1.1.2"
 url = "https://www.x.org/releases/individual/lib/libICE-1.1.2.tar.xz"

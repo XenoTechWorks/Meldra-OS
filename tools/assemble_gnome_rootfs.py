@@ -53,6 +53,7 @@ ROOTS = (
 BUDGIE_ONLY = (
     "budgie-desktop", "budgie-session", "budgie-desktop-view", "budgie-backgrounds", "budgie-control-center",
     "labwc", "xwayland", "swayidle", "swaybg", "swaylock", "grim", "slurp", "wlopm", "gammastep",
+    "xdg-desktop-portal-gtk", "xdg-desktop-portal-wlr",   # budgie-portals.conf: gtk, plus wlr for screen capture
 )
 GNOME_ONLY = ("gnome-shell", "gnome-backgrounds", "gnome-classic-favorites", "gdm", "xdg-desktop-portal-gnome")
 DESKTOP_ROOTS = {
