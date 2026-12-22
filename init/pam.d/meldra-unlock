@@ -1,0 +1,4 @@
+# Unlocking the screen (and recovery mode) with the user's password, through meldra-reauth.
+# Run as the user, pam_unix checks the password with the setuid unix_chkpwd, which only checks the caller's own.
+auth      required  pam_unix.so nullok
+account   required  pam_unix.so

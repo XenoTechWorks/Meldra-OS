@@ -13,7 +13,10 @@ GNOME is the integrated desktop: GNOME Shell and Mutter, meldra-greeter/greetd,
 settings, NetworkManager, BlueZ, PipeWire/WirePlumber, AT-SPI, portals, polkit,
 power management, and AccountsService. Login, audio, networking, portals, and
 software rendering work in a VM; suspend/resume now has a QEMU smoke path.
-Lock/unlock, screen sharing, Bluetooth hardware, and accessibility workflows
+The screen locks and unlocks without GDM: GNOME Shell's lock screen runs
+`/usr/libexec/meldra/meldra-reauth`, which checks the logged-in user's password
+through PAM (`/etc/pam.d/meldra-unlock`), then asks elogind to unlock the
+session. Screen sharing, Bluetooth hardware, and accessibility workflows
 still need broader acceptance coverage.
 
 GNOME currently assumes several service APIs often supplied by systemd projects.

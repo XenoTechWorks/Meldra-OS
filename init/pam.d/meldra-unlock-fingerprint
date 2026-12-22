@@ -1,0 +1,3 @@
+# Unlocking the screen with a fingerprint enrolled in fprintd, through meldra-reauth.
+auth      required  pam_fprintd.so
+account   required  pam_unix.so

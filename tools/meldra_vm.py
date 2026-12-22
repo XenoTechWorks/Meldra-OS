@@ -180,7 +180,7 @@ def start(args: argparse.Namespace) -> int:
         *(["-drive", f"file={args.disk},format=raw,if=virtio,cache=unsafe"] if args.disk else []),
         *(["-drive", f"if=pflash,format=raw,readonly=on,file={uefi_code}",
            "-drive", f"if=pflash,format=raw,file={UEFI_VARS}"] if args.uefi else []),
-        "-nic", "user,model=virtio-net-pci", "-device", "virtio-vga-gl" if args.gl else "virtio-vga", "-device", "virtio-keyboard-pci", "-device", "virtio-tablet-pci",
+        "-nic", "user,model=virtio-net-pci", "-device", "virtio-vga-gl" if args.gl else args.vga, "-device", "virtio-keyboard-pci", "-device", "virtio-tablet-pci",
         # virgl needs a GL-capable display: egl-headless when no window is wanted, or gtk with gl=on.
         "-display", (("egl-headless" if args.display == "none" else f"{args.display},gl=on") if args.gl
                      else args.display),
@@ -325,6 +325,8 @@ def main() -> int:
     s.add_argument("--memory", type=int, default=4096)
     s.add_argument("--cpus", type=int, default=2)
     s.add_argument("--gl", action="store_true", help="3D-accelerated virtio GPU (virgl) for testing Mesa")
+    s.add_argument("--vga", default="virtio-vga",
+                   help="display device: virtio-vga, qxl-vga (virt-manager's default), VGA (bochs) or cirrus-vga")
     s.add_argument("--audio-wav", help="add an Intel HDA sound card whose output QEMU records to this WAV file")
     s.add_argument("--disk", help="attach this raw disk image as a virtio drive (created, sparse, if missing)")
     s.add_argument("--disk-size", type=int, default=16, help="size in GiB when --disk is created")

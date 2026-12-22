@@ -97,8 +97,16 @@ CONFIG_DRM_NOUVEAU=m
 CONFIG_DRM_VIRTIO_GPU=y
 CONFIG_DRM_SIMPLEDRM=y
 CONFIG_SYSFB_SIMPLEFB=y
+# Virtual machine displays: without its driver, a VM booted with legacy BIOS has no framebuffer at all and the
+# login screen waits for a display that never comes (virt-manager's default is QXL).
+CONFIG_DRM_QXL=m
+CONFIG_DRM_BOCHS=m
+CONFIG_DRM_CIRRUS_QEMU=m
 CONFIG_DRM_VBOXVIDEO=m
 CONFIG_DRM_VMWGFX=m
+CONFIG_HYPERV=y
+CONFIG_HYPERV_VMBUS=y
+CONFIG_DRM_HYPERV=m
 
 # --- Wi-Fi (modules: their firmware lives on the root filesystem) ---
 CONFIG_WLAN=y

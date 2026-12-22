@@ -47,7 +47,7 @@ def host_tool(name: str) -> str:
     return found
 
 
-OWNED = {"meldra-session": "0.1.0", "meldra-backgrounds": "0.1.0", "meldra-desktop-apps": "0.1.0", "meldra-installer": "0.1.0", "meldra-update": "0.1.0", "meldra-boot": "0.1.0", "meldra-hwreport": "0.1.0", "meldra-greeter": "0.1.0", "meldra-crypt-initramfs": "0.1.0",
+OWNED = {"meldra-session": "0.1.0", "meldra-backgrounds": "0.1.0", "meldra-desktop-apps": "0.1.0", "meldra-installer": "0.1.0", "meldra-update": "0.1.0", "meldra-boot": "0.1.0", "meldra-hwreport": "0.1.0", "meldra-reauth": "0.1.0", "meldra-greeter": "0.1.0", "meldra-crypt-initramfs": "0.1.0",
          "gi-typelibs": "1.86.0"}   # built from this repository, so there is no upstream pin
 
 
@@ -738,6 +738,17 @@ def apply_recorded_patch(path: Path, before: str, after: str, old: str, new: str
     print(f"PATCH {path.name}: {why}", flush=True)
 
 
+# The lock screen without GDM: ShellUserVerifier talks to meldra-reauth through js/gdm/meldraReauth.js
+# (desktop/gnome-shell/meldraReauth.js) instead of GDM's re-authentication service.
+GNOME_SHELL_LOCK_PATCHES = (
+    ('js/misc/loginManager.js', '30c2b7e11d019e3ca908420fc29dbdff946d694b96bf996616c25b23e078496b', '3e794e5388696341225ea636e9c62437a87b3167a39a6001224926d8a47b71c6', "import {loadInterfaceXML} from './fileUtils.js';\n", "import {loadInterfaceXML} from './fileUtils.js';\nimport * as MeldraReauth from '../gdm/meldraReauth.js';\n", "Meldra: import the stand-in for GDM's re-authentication (js/gdm/meldraReauth.js)."),
+    ('js/misc/loginManager.js', '3e794e5388696341225ea636e9c62437a87b3167a39a6001224926d8a47b71c6', 'f3f59f78c0d81c21dc729aefb89027c2e9d6a586e16bb12816bda4884dd9fead', 'export function canLock() {\n    try {\n', 'export function canLock() {\n    // Meldra: without GDM, meldra-reauth unlocks the screen (js/gdm/meldraReauth.js).\n    if (!MeldraReauth.gdmIsRunning() && MeldraReauth.isAvailable())\n        return haveSystemd();\n\n    try {\n', 'Meldra: the lock screen is available without GDM when meldra-reauth can unlock it.'),
+    ('js/ui/unlockDialog.js', '059a782c3e1b6d13ae4dd2f17bfcd06c691520f94fb54362e17551b8132415c5', '56a160767065ca460a7911151be8187366cf8283b8a0541d652c2646301a95cf', "import * as Main from './main.js';\n", "import * as Main from './main.js';\nimport * as MeldraReauth from '../gdm/meldraReauth.js';\n", "Meldra: import the stand-in for GDM's re-authentication."),
+    ('js/ui/unlockDialog.js', '56a160767065ca460a7911151be8187366cf8283b8a0541d652c2646301a95cf', 'b7a5e692cd4668d604db34c76e9f6731a5f80d762500e884c6a8d6223f5295a4', '        this._gdmClient = new Gdm.Client();\n', "        // Meldra: GDM's client when GDM runs, otherwise meldra-reauth's stand-in.\n        this._gdmClient = MeldraReauth.gdmIsRunning() || !MeldraReauth.isAvailable()\n            ? new Gdm.Client() : new MeldraReauth.Client();\n", 'Meldra: unlock through meldra-reauth when GDM is not running.'),
+    ('js/js-resources.gresource.xml', '7add061f86fa0d0e84d117cc295a2cb4194bf78ac2cbb3de628dc1b093c180c5', 'c286290e8be9d6680e70c182545430789a02770339875345adf7f094f3c492f6', '    <file>gdm/util.js</file>\n', '    <file>gdm/util.js</file>\n    <file>gdm/meldraReauth.js</file>\n', "Meldra: ship js/gdm/meldraReauth.js in GNOME Shell's resources."),
+)
+
+
 def gnome_shell_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
     """GNOME Shell runs `gjs` while building (its path goes into D-Bus service files), so a wrapper runs
     the target's gjs through the target loader; the installed files are then rewritten to /usr/bin/gjs."""
@@ -751,6 +762,9 @@ def gnome_shell_build(pkg: Package, lock: dict, cache: Path, work: Path, output:
         old="#include <X11/Xlib.h>\n#include <X11/Xatom.h>\n", new="",
         why="GNOME Shell 50.6 includes X11 headers here without using any X11 symbol; the tray code that does "
             "is guarded by have_xwayland. Meldra builds Mutter without Xwayland and ships no X11 libraries.")
+    shutil.copy2("desktop/gnome-shell/meldraReauth.js", upstream / "js/gdm/meldraReauth.js")
+    for relative, before, after, old_text, new_text, why in GNOME_SHELL_LOCK_PATCHES:
+        apply_recorded_patch(upstream / relative, before, after, old_text, new_text, why)
     sysroot = desktop.make_sysroot(output, unit, pkg.deps)
     root = sysroot.resolve()
     tools = unit / "gjs-wrapper"
@@ -1847,6 +1861,26 @@ def meldra_greeter_build(pkg: Package, lock: dict, cache: Path, work: Path, outp
                                 ("init/pam.d/greetd-greeter", "etc/pam.d/greetd-greeter")):
         (stage / target).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source_file, stage / target)
+    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
+
+
+def meldra_reauth_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """meldra-reauth: checks the logged-in user through PAM for GNOME Shell's lock screen and recovery mode."""
+    del cache
+    unit = work / pkg.name
+    unit.mkdir()
+    sysroot = desktop.make_sysroot(output, unit, pkg.deps)
+    root = sysroot.resolve()
+    stage = unit / "package/root"
+    binary = stage / "usr/libexec/meldra/meldra-reauth"
+    binary.parent.mkdir(parents=True)
+    subprocess.run(["gcc", f"--sysroot={root}", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror",
+                    "-o", str(binary), "desktop/meldra-reauth.c", "-lpam",
+                    f"-Wl,-rpath-link,{root}/usr/lib", f"-Wl,-rpath-link,{root}/lib64"], check=True)
+    require_glibc_elf(binary)
+    for name in ("meldra-unlock", "meldra-unlock-fingerprint"):
+        (stage / "etc/pam.d").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(f"init/pam.d/{name}", stage / "etc/pam.d" / name)
     build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
@@ -2958,6 +2992,7 @@ PACKAGES = [
     Package("linux-firmware", (), kind="custom"),
     Package("sof-firmware", (), kind="custom"),
     Package("microcode", (), kind="custom"),
+    Package("meldra-reauth", ("glibc", "linux-pam"), kind="custom"),
     Package("adwaita-fonts", (), kind="custom"),
     Package("open-sans-fonts", (), kind="custom"),
     Package("noto-sans-mono-fonts", (), kind="custom"),

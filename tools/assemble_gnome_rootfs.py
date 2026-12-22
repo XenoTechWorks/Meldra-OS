@@ -42,6 +42,8 @@ ROOTS = (
     "meldra-boot",
     # Hardware testing: meldra-hwreport writes what works on this computer to a text file.
     "meldra-hwreport",
+    # Checks the user's password (or fingerprint) for GNOME Shell's lock screen and for recovery mode.
+    "meldra-reauth",
     # Screen reader (Super+Alt+S, or Settings > Accessibility): Orca, speech-dispatcher, espeak-ng.
     "orca",
     # A real shell for the terminal: bash and the GNU/procps tools (busybox remains /bin/sh for system scripts).

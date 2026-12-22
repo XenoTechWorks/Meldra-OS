@@ -115,6 +115,8 @@ SETUID_ALLOWLIST = frozenset({
     ("dbus", "root/usr/libexec/dbus-daemon-launch-helper"),       # starts system bus services on demand
     ("polkit", "root/usr/bin/pkexec"),                            # runs one program as root once polkit agrees
     ("fuse3", "root/usr/bin/fusermount3"),                       # mounts document-portal FUSE filesystems
+    ("linux-pam", "root/usr/sbin/unix_chkpwd"),                  # checks only the caller's own password, for
+                                                                 # PAM run as that user (the lock screen)
 })
 
 

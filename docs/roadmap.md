@@ -92,7 +92,11 @@ the base system (Hearth, Kiln, glibc, kernel, drivers); each adds its desktop's 
 
 Run `make status` to see repository-backed gates rather than subjective percentages.
 
+- [x] GNOME screen lock without GDM: `meldra-reauth` (desktop/meldra-reauth.c) checks the user's password
+  through PAM, and GNOME Shell's lock screen talks to it through desktop/gnome-shell/meldraReauth.js.
+- [x] Virtual machines with QXL, standard VGA, Cirrus, VirtualBox or Hyper-V graphics reach the desktop with
+  legacy BIOS boot too (their display drivers are in the kernel).
+
 ## Known issues
 
-- GNOME's screen lock is off: it needs GNOME's own login manager, which Meldra doesn't use.
 - Nothing has been tested on a physical computer yet.
