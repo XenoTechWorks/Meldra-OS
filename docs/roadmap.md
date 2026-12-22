@@ -34,7 +34,9 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
 
 - [x] A web browser: Firefox 162 (Mozilla's signed official build) on every desktop, and the system CA certificates.
 - [x] Updates: `meldra-update` with a signed index, rollback protection and `kiln upgrade` (`docs/updates.md`).
-  - [ ] Publish the first index (`tools/publish_updates.py upload`), a graphical updater, and automatic checks.
+  - [x] Publish the first index: public since 2026-12-22 at the GitHub release `updates` (index 5, 308
+    packages), checked from an installed system.
+  - [ ] A graphical updater, and automatic checks.
 - [x] A full step-by-step installer (keyboard, time zone, erase or alongside, encryption, swap, account, summary).
   - [ ] Update `tools/install_gui_smoke.py` for the new installer window.
 - [x] Fonts: Noto Sans CJK (Chinese, Japanese, Korean), Noto Color Emoji, and each desktop's own interface

@@ -51,7 +51,8 @@ python3 tools/publish_updates.py upload    # to this project's GitHub release "u
 ```
 
 `build` takes the highest version of each package in `build/packages` (the same choice image assembly makes) and
-gives the index the next serial. `upload` sends packages that are not there yet, then the index and signature.
+gives the index the next serial. `upload` sends packages that are missing or whose SHA-256 differs from the
+signed index, then the index and signature.
 
 Losing the private key means installed systems can no longer be updated until they get a new public key by other
 means (a new image). Never commit it: `*.pem` is in `.gitignore`.
@@ -65,6 +66,6 @@ the EFI system partition.
 
 ## Not yet
 
-- No published repository yet: the first `publish_updates.py upload` creates it.
+- The repository is public: https://github.com/XenoTechWorks/Meldra-OS/releases/tag/updates
 - No graphical updater or automatic checks; `meldra-update` is a command.
 - No A/B or snapshot rollback: a failed update partway through leaves the packages it already replaced.

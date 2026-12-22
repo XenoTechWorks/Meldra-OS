@@ -46,6 +46,8 @@ breaking Linux compatibility.
   once ([how](docs/secure-boot.md)).
 - **A seven-step installer** with encryption, install alongside other systems, and a swap file.
 - **Signed updates** with `meldra-update`, keeping the previous kernel bootable ([details](docs/updates.md)).
+- **Fonts for every language we could test:** Chinese, Japanese, Korean and colour emoji, plus each desktop's
+  own interface fonts.
 - **Orca** screen reader, NetworkManager, PipeWire and BlueZ on every desktop.
 
 ## Try it
