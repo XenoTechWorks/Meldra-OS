@@ -35,13 +35,25 @@ SERIAL = STATE / "serial.sock"
 LOG = STATE / "serial.log"
 QEMU_LOG = STATE / "qemu.log"
 PIDFILE = STATE / "qemu.pid"
-UEFI_CODE = "/usr/share/qemu/edk2-x86_64-code.fd"   # on the host, where QEMU runs
+# UEFI firmware on the host, where QEMU runs: (code, variable-store template). QEMU's own copies first, then the
+# edk2-ovmf package's 4 MiB pair (Arch). The two files of a pair must match in size.
+UEFI_FIRMWARE = (
+    ("/usr/share/qemu/edk2-x86_64-code.fd", "/usr/share/qemu/edk2-i386-vars.fd"),
+    ("/usr/share/edk2/x64/OVMF_CODE.4m.fd", "/usr/share/edk2/x64/OVMF_VARS.4m.fd"),
+)
 UEFI_VARS = STATE / "uefi-vars.fd"
 
 
 def on_host(command: str, check: bool = False) -> subprocess.CompletedProcess:
     argv = ["flatpak-spawn", "--host", "sh", "-c", command] if shutil.which("flatpak-spawn") else ["sh", "-c", command]
     return subprocess.run(argv, capture_output=True, text=True, check=check)
+
+
+def uefi_firmware() -> tuple[str, str]:
+    for code, variables in UEFI_FIRMWARE:
+        if on_host(f"test -f {shlex.quote(code)} && test -f {shlex.quote(variables)}").returncode == 0:
+            return code, variables
+    raise RuntimeError("no UEFI firmware found (install QEMU's edk2 firmware or edk2-ovmf)")
 
 
 def qemu_running() -> bool:
@@ -123,9 +135,10 @@ def start(args: argparse.Namespace) -> int:
         print(f"created {args.disk} ({args.disk_size} GiB, sparse)")
     if args.uefi:
         STATE.mkdir(parents=True, exist_ok=True)
+        uefi_code, uefi_vars_template = uefi_firmware()
         if not UEFI_VARS.exists():
-            # A fresh copy of QEMU's variable-store template (the i386 one serves x86_64 too).
-            on_host(f"cp /usr/share/qemu/edk2-i386-vars.fd {shlex.quote(str(UEFI_VARS.resolve()))}", check=True)
+            # A fresh copy of the variable-store template (QEMU's i386 one serves x86_64 too).
+            on_host(f"cp {shlex.quote(uefi_vars_template)} {shlex.quote(str(UEFI_VARS.resolve()))}", check=True)
     needed_files = ((Path(args.iso),) if args.iso else () if args.boot_disk else
                     (Path(args.kernel),) if args.no_initrd else (Path(args.kernel), Path(args.initrd)))
     for needed in needed_files:
@@ -145,7 +158,7 @@ def start(args: argparse.Namespace) -> int:
           [] if args.boot_disk else
           ["-kernel", args.kernel, *([] if args.no_initrd else ["-initrd", args.initrd]), "-append", args.append]),
         *(["-drive", f"file={args.disk},format=raw,if=virtio,cache=unsafe"] if args.disk else []),
-        *(["-drive", f"if=pflash,format=raw,readonly=on,file={UEFI_CODE}",
+        *(["-drive", f"if=pflash,format=raw,readonly=on,file={uefi_code}",
            "-drive", f"if=pflash,format=raw,file={UEFI_VARS}"] if args.uefi else []),
         "-nic", "user,model=virtio-net-pci", "-device", "virtio-vga-gl" if args.gl else "virtio-vga", "-device", "virtio-keyboard-pci", "-device", "virtio-tablet-pci",
         # virgl needs a GL-capable display: egl-headless when no window is wanted, or gtk with gl=on.
