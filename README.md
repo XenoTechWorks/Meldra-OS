@@ -20,6 +20,18 @@ Linux LTS baseline, then evaluates BSD-derived components one subsystem at a
 time. Every import needs clear provenance, compatible licensing, measurable
 benefit, tests, and a rollback path.
 
+## Try it
+
+Build a live ISO (see [Build and test](#build-and-test)), then boot it in QEMU or write it to a USB stick:
+
+```sh
+make cosmic-iso                     # or gnome-iso, budgie-iso
+python3 tools/meldra_vm.py start --iso build/meldra-cosmic.iso --uefi --memory 2048
+```
+
+The live system logs in automatically. **Install Meldra** (in the app menu or launcher) puts it on a disk; the
+computer must start in UEFI mode with Secure Boot off. About 2 GB of memory is enough for any desktop.
+
 ## Three desktops, one system
 
 Meldra boots its own kernel and userspace, starts **Hearth** as PID 1 and installs everything as **Kiln** packages
@@ -208,9 +220,10 @@ For the smaller serial-only smoke test:
 make boot-smoke
 ```
 
-Installer checks require the assembled GNOME initramfs. The aggregate target runs the storage matrix first and
-then drives the graphical installer from GNOME's app grid (the graphical test still targets the previous installer
-window and needs updating for the new one):
+Installer checks: the storage matrix boots the GNOME initramfs and drives `meldra-install`; the graphical test boots
+the GNOME ISO (`make gnome-iso`) and drives Install Meldra. The graphical test still clicks the previous installer
+window's positions and needs recalibrating for the new seven-step window (the new installer was checked by hand in
+QEMU, see above):
 
 ```sh
 make installer-smoke
@@ -264,7 +277,8 @@ tests/                          policy, resolver, and package-manager tests
 
 ## Roadmap
 
-1. Update the graphical installer smoke test for the new installer, and publish the first signed update index.
+1. Recalibrate the graphical installer smoke test for the new installer, and publish the first signed update
+   index (`tools/publish_updates.py upload`).
 2. Hyprland, then KDE Plasma.
 3. Fonts for Chinese, Japanese and Korean text.
 4. Real-hardware testing: laptops, Wi-Fi cards, Bluetooth pairing, suspend/resume.

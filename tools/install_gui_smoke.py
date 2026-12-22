@@ -34,6 +34,9 @@ def vm(*arguments: str, check: bool = True) -> str:
 
 
 def wait_for_live(timeout: float = 180) -> None:
+    # Say nothing on the serial port until GRUB's menu (3 s) has booted Linux: the firmware feeds serial input to
+    # GRUB, and a probe typed into it would edit the boot entry.
+    time.sleep(20)
     deadline = time.time() + timeout
     shell_ready = False
     while time.time() < deadline:
@@ -255,18 +258,18 @@ def verify_installed_boot(evidence: list[str]) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--initrd", default="build/meldra-gnome-initramfs.cpio.gz")
+    parser.add_argument("--iso", default="build/meldra-gnome.iso", help="the GNOME live ISO (make gnome-iso)")
     parser.add_argument("--keep-disk", action="store_true", help="keep the installed disk image for debugging")
     args = parser.parse_args()
     REPORTS.mkdir(parents=True, exist_ok=True)
     for stale in ("install-gui-smoke.ok", "install-gui-smoke.failed"):
         (REPORTS / stale).unlink(missing_ok=True)
-    evidence = [f"date: {datetime.datetime.now().isoformat(timespec='seconds')}", f"initrd: {args.initrd}"]
+    evidence = [f"date: {datetime.datetime.now().isoformat(timespec='seconds')}", f"iso: {args.iso}"]
     passed = False
     try:
         DISK.unlink(missing_ok=True)
         (meldra_vm.STATE / "uefi-vars.fd").unlink(missing_ok=True)
-        vm("start", "--uefi", "--initrd", args.initrd, "--disk", str(DISK), "--disk-size", "16")
+        vm("start", "--uefi", "--iso", args.iso, "--disk", str(DISK), "--disk-size", "16")
         wait_for_live()
         passed = drive_installer(evidence)
         if passed:
