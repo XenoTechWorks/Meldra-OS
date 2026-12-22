@@ -3,8 +3,9 @@
 #
 # meldra-install: install the running Meldra live system onto a disk.
 #
-#     meldra-install [--yes] [--user NAME] [--password-file FILE] [--hostname NAME]
-#                    [--keyboard-layout LAYOUT] [--timezone AREA/CITY] [--encrypt]
+#     meldra-install [--yes] [--user NAME] [--full-name "NAME"] [--password-file FILE] [--hostname NAME]
+#                    [--keyboard-layout LAYOUT] [--timezone AREA/CITY] [--autologin] [--swap GIB]
+#                    [--encrypt [--encryption-password-file FILE]]
 #                    [--alongside --esp PARTITION --root-partition PARTITION] DISK
 #
 # DISK is a whole disk such as /dev/nvme0n1, /dev/sda or /dev/vda. In the default mode everything on it is erased
@@ -17,9 +18,15 @@
 # formatted. The kernel boots through its EFI stub and a Meldra firmware entry. Secure Boot must be off.
 #
 # Without --yes the disk name must be typed back to confirm. The password is read from --password-file (one
-# line) or asked for on the terminal; without either, the account has no password until one is set.
-# Progress lines start with "meldra-install: " and the last line is "meldra-install: done" on success, so a
-# graphical front end can follow along.
+# line) or asked for on the terminal; without either, the account has no password until one is set. The disk
+# encryption password is the account password unless --encryption-password-file gives another one.
+#
+# --autologin starts the desktop for the account without the login screen. --swap GIB makes a swap file of that
+# size (0, the default, makes none). The computer must have started in UEFI mode.
+#
+# Progress lines start with "meldra-install: ": "step N/6: what", "progress N" (percent of the current step,
+# while copying), and the last line is "meldra-install: done" on success, so a graphical front end can follow
+# along. The installed system keeps the output in /var/log/meldra-install.log.
 
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
@@ -34,7 +41,11 @@ encrypt=no
 esp_arg=""
 root_arg=""
 user=meldra
+full_name=""
 password_file=""
+encryption_password_file=""
+autologin=no
+swap=0
 hostname=meldra
 keyboard_layout=us
 timezone=UTC
@@ -43,6 +54,10 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --yes) assume_yes=yes ;;
         --user) user=${2:?--user needs a name}; shift ;;
+        --full-name) full_name=${2-}; shift ;;
+        --encryption-password-file) encryption_password_file=${2:?--encryption-password-file needs a path}; shift ;;
+        --autologin) autologin=yes ;;
+        --swap) swap=${2:?--swap needs a size in GiB}; shift ;;
         --password-file) password_file=${2:?--password-file needs a path}; shift ;;
         --hostname) hostname=${2:?--hostname needs a name}; shift ;;
         --keyboard-layout) keyboard_layout=${2:?--keyboard-layout needs a layout}; shift ;;
@@ -51,7 +66,7 @@ while [ $# -gt 0 ]; do
         --alongside) mode=alongside ;;
         --esp) esp_arg=${2:?--esp needs a partition}; shift ;;
         --root-partition) root_arg=${2:?--root-partition needs a partition}; shift ;;
-        -h|--help) sed -n '3,20p' "$0"; exit 0 ;;
+        -h|--help) sed -n '3,30p' "$0"; exit 0 ;;
         -*) die "unknown option: $1" ;;
         *) [ -z "$disk" ] || die "only one disk may be given"; disk=$1 ;;
     esac
@@ -66,6 +81,13 @@ case "$user" in
     *[!a-z0-9_-]*|[!a-z_]*) die "user names use lower-case letters, digits, - and _, starting with a letter" ;;
 esac
 case "$hostname" in *[!A-Za-z0-9-]*|"") die "host names use letters, digits and -" ;; esac
+case "$full_name" in *:*|*"
+"*|*\\*) die "the full name may not contain :, \\ or line breaks" ;; esac
+[ "${#full_name}" -le 100 ] || die "the full name is too long"
+case "$swap" in ""|*[!0-9]*) die "--swap takes a whole number of GiB" ;; esac
+[ "$swap" -le 64 ] || die "--swap is at most 64 GiB"
+[ -z "$encryption_password_file" ] || [ "$encrypt" = yes ] || die "--encryption-password-file needs --encrypt"
+[ -d /sys/firmware/efi ] || die "this computer started the live system in legacy BIOS mode; Meldra installs need UEFI mode (change it in the firmware settings)"
 case "$keyboard_layout" in *[!A-Za-z0-9_-]*|"") die "invalid keyboard layout" ;; esac
 [ -f "/usr/share/xkeyboard-config-2/symbols/$keyboard_layout" ] || die "unknown keyboard layout: $keyboard_layout"
 case "$timezone" in /*|*..*|*[!A-Za-z0-9_+./-]*|"") die "invalid time zone" ;; esac
@@ -85,10 +107,14 @@ done
 [ -f /boot/vmlinuz ] || die "no kernel at /boot/vmlinuz (the linux package is missing)"
 [ "$encrypt" != yes ] || [ -x /usr/sbin/cryptsetup ] || die "encryption support is not installed"
 [ "$encrypt" != yes ] || [ -f /usr/lib/meldra/crypt-root-initramfs.img ] || die "encrypted-root initramfs is missing"
-[ "$encrypt" != yes ] || [ -d /sys/firmware/efi ] || die "encrypted installs must boot the live image in UEFI mode"
 
 size=$(( $(cat "/sys/block/$name/size") * 512 / 1024 / 1024 / 1024 ))
 [ "$size" -ge 8 ] || die "$disk is ${size} GiB; Meldra needs at least 8 GiB"
+
+# The live ISO keeps the pristine system as a squashfs under its RAM overlay: copy that, so nothing changed in the
+# live session ends up on the installed system. An initramfs-only live system is copied from /.
+source_root=/
+[ -d /mnt/meldra-live/lower/usr ] && source_root=/mnt/meldra-live/lower
 
 say "target: $disk (${size} GiB, $mode mode)"
 if [ "$assume_yes" != yes ]; then
@@ -111,12 +137,23 @@ elif [ -t 0 ] && [ "$assume_yes" != yes ]; then
     stty echo 2>/dev/null || true
     echo
 fi
-[ "$encrypt" != yes ] || [ -n "$password" ] || die "disk encryption needs a non-empty password"
 install_key=$password_file
+if [ -n "$encryption_password_file" ]; then
+    install_key=$encryption_password_file
+    IFS= read -r encryption_password < "$install_key" || true
+    [ -n "$encryption_password" ] || die "the disk encryption password is empty"
+    encryption_password=""
+else
+    [ "$encrypt" != yes ] || [ -n "$password" ] || die "disk encryption needs a non-empty password"
+fi
 if [ "$encrypt" = yes ] && [ -z "$install_key" ]; then
     mkdir -p -m 0700 /run/meldra-install
     install_key=/run/meldra-install/disk-key
     (umask 077; printf '%s\n' "$password" > "$install_key")
+fi
+
+if [ "$swap" -gt 0 ] && [ "$mode" = erase ] && [ $(( size - 4 )) -lt "$swap" ]; then
+    die "a ${swap} GiB swap file does not fit on a ${size} GiB disk"
 fi
 
 if [ "$mode" = erase ]; then
@@ -187,12 +224,30 @@ mkfs.ext4 -q -F -L meldra-root "$filesystem_root"
 say "step 3/6: copying the system"
 mkdir -p "$target"
 mount -t ext4 "$filesystem_root" "$target"
-for entry in /*; do
-    case "$entry" in
-        /proc|/sys|/dev|/run|/tmp|/mnt|/media|/home|/init|/newroot|/lost+found) ;;
-        *) cp -a "$entry" "$target/" ;;
-    esac
+# Copy in the background and report how much of the system has arrived (the file system's used space, against
+# the source's size measured first).
+total_kib=$(du -skx "$source_root/usr" "$source_root/etc" "$source_root/opt" "$source_root/var" 2>/dev/null |
+            awk '{s += $1} END {print s + 0}')
+start_kib=$(df -k "$target" | awk 'NR == 2 {print $3}')
+(
+    cd "$source_root"
+    for entry in *; do
+        case "$entry" in
+            proc|sys|dev|run|tmp|mnt|media|home|init|newroot|lost+found) ;;
+            *) cp -a "$entry" "$target/" ;;
+        esac
+    done
+) &
+copier=$!
+while kill -0 "$copier" 2>/dev/null; do
+    used=$(( $(df -k "$target" | awk 'NR == 2 {print $3}') - start_kib ))
+    [ "$total_kib" -gt 0 ] && percent=$(( used * 100 / total_kib )) || percent=0
+    [ "$percent" -le 99 ] || percent=99
+    say "progress $percent"
+    sleep 2
 done
+wait "$copier" || die "copying the system failed (is the disk large enough?)"
+say "progress 100"
 for directory in proc sys dev run mnt media home; do mkdir -p "$target/$directory"; done
 mkdir -p -m 1777 "$target/tmp"
 
@@ -219,14 +274,22 @@ printf "[org/gnome/desktop/input-sources]\nsources=[('xkb', '%s')]\n" "$keyboard
     > "$target/etc/dconf/db/local.d/00-meldra-input"
 /usr/bin/chroot "$target" /usr/bin/dconf update
 
-# The live account is "meldra" (uid 1000); rename it if another name was asked for.
+# The live account is "meldra" (uid 1000); rename it if another name was asked for, and give it the full name.
 if [ "$user" != meldra ]; then
     sed -i "s/^meldra:/$user:/; s|/home/meldra:|/home/$user:|" "$target/etc/passwd"
     sed -i "s/^meldra:/$user:/; s/\([:,]\)meldra\(,\|$\)/\1$user\2/g" "$target/etc/group"
 fi
-# Installed systems start at the login screen: drop the live image's automatic login (the section runs from its
-# marker comment to the end of the file).
-sed -i '/^# meldra-live-autologin/,$d' "$target/etc/greetd/config.toml"
+awk -F: -v OFS=: -v name="$full_name" '$3 == 1000 { $5 = name } { print }' "$target/etc/passwd" \
+    > "$target/etc/passwd.new" && mv "$target/etc/passwd.new" "$target/etc/passwd"
+chmod 644 "$target/etc/passwd"
+# Installed systems start at the login screen unless automatic login was asked for: the live image's automatic
+# login section runs from its marker comment to the end of the file.
+if [ "$autologin" = yes ]; then
+    sed -i '/^# meldra-live-autologin/,$ { s/^# meldra-live-autologin.*/# Automatic login (chosen in the installer)/; s/^user = .*/user = "'"$user"'"/ }' \
+        "$target/etc/greetd/config.toml"
+else
+    sed -i '/^# meldra-live-autologin/,$d' "$target/etc/greetd/config.toml"
+fi
 # The live image's installer permission and its "Install Meldra" launcher have no place on an installed system.
 rm -f "$target/etc/polkit-1/rules.d/50-meldra-live-installer.rules" \
       "$target/usr/share/applications/org.meldra.Installer.desktop"
@@ -250,6 +313,16 @@ days=$(( $(date +%s) / 86400 ))
 } > "$target/etc/shadow"
 chmod 600 "$target/etc/shadow"
 password=""
+
+if [ "$swap" -gt 0 ]; then
+    say "making a ${swap} GiB swap file"
+    dd if=/dev/zero of="$target/swapfile" bs=1M count=$(( swap * 1024 )) status=none 2>/dev/null ||
+        dd if=/dev/zero of="$target/swapfile" bs=1M count=$(( swap * 1024 )) 2>/dev/null ||
+        die "could not make the swap file"
+    chmod 600 "$target/swapfile"
+    /bin/busybox mkswap "$target/swapfile" >/dev/null
+    printf 'command=/bin/busybox swapon /swapfile\nrespawn=no\n' > "$services/03-swap.service"
+fi
 
 say "step 5/6: installing the kernel to the EFI system partition"
 mkdir -p "$target/boot/efi"
@@ -278,6 +351,12 @@ elif [ "$encrypt" = yes ]; then
 fi
 
 say "step 6/6: writing everything to disk"
+mkdir -p "$target/var/log"
+{
+    echo "Meldra installed $(date -u '+%Y-%m-%d %H:%M UTC') from $source_root"
+    echo "disk $disk ($mode mode), encryption $encrypt, swap ${swap} GiB, autologin $autologin"
+    echo "account $user, computer $hostname, keyboard $keyboard_layout, time zone $timezone"
+} > "$target/var/log/meldra-install.log"
 sync
 cleanup
 trap - EXIT

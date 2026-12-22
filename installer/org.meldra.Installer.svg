@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Install Meldra: a drive with an arrow into it. -->
+  <rect x="14" y="68" width="100" height="44" rx="10" fill="#3d4a5c"/>
+  <rect x="14" y="68" width="100" height="22" rx="10" fill="#56657a"/>
+  <circle cx="94" cy="96" r="5" fill="#7ee0a1"/>
+  <rect x="26" y="93" width="44" height="6" rx="3" fill="#2a3442"/>
+  <path d="M64 10v42" stroke="#3584e4" stroke-width="14" stroke-linecap="round"/>
+  <path d="M40 38l24 24 24-24" fill="none" stroke="#3584e4" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

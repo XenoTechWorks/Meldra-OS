@@ -1454,7 +1454,8 @@ def meldra_installer_build(pkg: Package, lock: dict, cache: Path, work: Path, ou
     require_glibc_elf(binary)
     for source_file, destination in (
             ("installer/org.meldra.installer.policy", "usr/share/polkit-1/actions/org.meldra.installer.policy"),
-            ("installer/org.meldra.Installer.desktop", "usr/share/applications/org.meldra.Installer.desktop")):
+            ("installer/org.meldra.Installer.desktop", "usr/share/applications/org.meldra.Installer.desktop"),
+            ("installer/org.meldra.Installer.svg", "usr/share/icons/hicolor/scalable/apps/org.meldra.Installer.svg")):
         (stage / destination).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source_file, stage / destination)
     build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")

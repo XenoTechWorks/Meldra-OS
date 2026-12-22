@@ -2,7 +2,7 @@
 Name=Install Meldra
 Comment=Install Meldra on this computer's disk
 Exec=env GSK_RENDERER=cairo meldra-installer-gui
-Icon=drive-harddisk
+Icon=org.meldra.Installer
 Terminal=false
 Type=Application
 Categories=GTK;System;
