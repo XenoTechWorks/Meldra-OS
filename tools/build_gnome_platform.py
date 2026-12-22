@@ -1872,13 +1872,16 @@ def speech_dispatcher_post(stage: Path, upstream: Path, build_dir: Path) -> None
 
 def cosmic_bg_default_wallpaper(stage: Path) -> None:
     """cosmic-bg's default config names system76-cosmic-dark.png, which the cosmic-wallpapers release does not ship
-    (without it the desktop is plain grey). Point the default at one of COSMIC's own wallpapers instead."""
-    wanted = "/usr/share/backgrounds/cosmic/orion_nebula_nasa_heic0601a.jpg"
+    (without it the desktop is plain grey). Meldra's COSMIC default is GNOME's Glass Chip instead (from
+    gnome-backgrounds; cosmic-bg decodes JPEG XL), dark or light to match the theme mode. COSMIC's own space
+    photos stay available in Settings."""
     configs = [path for path in (stage / "usr/share/cosmic").rglob("*")
-               if path.is_file() and b"system76-cosmic-dark.png" in path.read_bytes()]
+               if path.is_file() and b"/usr/share/backgrounds/cosmic/system76-cosmic-" in path.read_bytes()]
     if not configs:
         raise RuntimeError("cosmic-bg: default wallpaper setting not found")
     for path in configs:
+        variant = "l" if "Light" in str(path.relative_to(stage)) else "d"
+        wanted = f"/usr/share/backgrounds/gnome/glass-chip-{variant}.jxl"
         path.write_text(re.sub(r'"/usr/share/backgrounds/cosmic/system76-cosmic-[a-z]+\.png"', f'"{wanted}"',
                                path.read_text(encoding="utf-8")), encoding="utf-8")
 

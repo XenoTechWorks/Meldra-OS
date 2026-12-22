@@ -27,7 +27,8 @@ replacement must preserve the relevant D-Bus and logind behavior.
 
 Budgie 10.10 runs on labwc: the GTK3 panel, Raven, budgie-desktop-view and Budgie Control Center, started by
 budgie-session in its builtin (no systemd) mode. labwc-bridge (Python, with dbus-python) applies Budgie's settings
-to labwc. It boots in QEMU with a working menu, popovers and apps; GNOME's apps and services are shared.
+to labwc. It boots in QEMU with a working menu, popovers and apps; GNOME's apps and services are shared. The
+default wallpaper is Lake Sherburne from Budgie's own set (a JPEG: swaybg cannot read JPEG XL here).
 
 ## COSMIC
 
@@ -35,7 +36,11 @@ COSMIC epoch 1.12.0 from System76: cosmic-comp (a Smithay compositor) with its p
 settings daemon, portal and apps (Files, Terminal, Text Editor). Each component is cross-built with cargo against
 Meldra's sysroot and installed by its own upstream recipe. cosmic-session runs with logind (elogind) and without
 systemd; `start-cosmic` gives it a session bus and the audio services. It boots in QEMU with its panel, dock,
-wallpaper, Terminal and Settings working. AVIF wallpapers decode through dav1d. Not yet: Firefox and COSMIC Store, which are left out of the dock.
+wallpaper, Terminal and Settings working. The default wallpaper is GNOME's Glass Chip (dark and light); COSMIC's
+space photos stay in Settings, and AVIF wallpapers decode through dav1d. Firefox is in the dock; COSMIC Store is
+not shipped.
+
+Every desktop has Firefox: Mozilla's signed official build (`firefox` package), with its own updater off.
 
 Each desktop has a smoke test (`make gnome-smoke`, `make budgie-smoke`, `make cosmic-smoke`): it boots the
 image, waits for the shell, and checks the network, a mouse click and a key press.

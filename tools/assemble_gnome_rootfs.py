@@ -69,6 +69,7 @@ COSMIC_ONLY = (
     "pop-launcher", "cosmic-settings", "cosmic-settings-daemon", "xdg-desktop-portal-cosmic", "cosmic-osd",
     "cosmic-bg", "cosmic-workspaces-epoch", "cosmic-notifications", "cosmic-icons", "cosmic-idle", "cosmic-randr",
     "cosmic-screenshot", "cosmic-wallpapers", "cosmic-files", "cosmic-term", "cosmic-edit", "xwayland",
+    "gnome-backgrounds",   # the default wallpaper, Glass Chip (cosmic-bg's config names it)
 )
 GNOME_APPS = ("gnome-console", "gnome-text-editor", "nautilus")
 DESKTOP_ROOTS = {
@@ -341,6 +342,13 @@ def main() -> int:
     print(f"stripped debug info from {count} ELF files, saving {saved / 1e6:.0f} MB")
     # Post-install steps, done with the target's own tools.
     schemas = root / "usr/share/glib-2.0/schemas"
+    if (root / "usr/share/backgrounds/budgie/lake-sherburne.jpg").is_file():
+        # Budgie's default (its override names default.jpg, the shrike) becomes Lake Sherburne from its own set.
+        # swaybg draws Budgie's wallpaper through gdk-pixbuf, which has no JPEG XL loader here, so it stays a JPEG.
+        picture = "file:///usr/share/backgrounds/budgie/lake-sherburne.jpg"
+        (schemas / "60_meldra-budgie-background.gschema.override").write_text(
+            f"[org.gnome.desktop.background:Budgie]\npicture-uri='{picture}'\npicture-uri-dark='{picture}'\n\n"
+            f"[org.gnome.desktop.screensaver:Budgie]\npicture-uri='{picture}'\n", encoding="utf-8")
     if (schemas / "org.gnome.shell.gschema.xml").is_file():
         # GNOME's dash: Firefox and the apps that are installed (upstream's list names Epiphany and others).
         favorites = [name for name in ("firefox.desktop", "org.gnome.Nautilus.desktop", "org.gnome.Console.desktop",
