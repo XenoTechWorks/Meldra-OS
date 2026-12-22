@@ -3,11 +3,9 @@
 Meldra OS targets Wayland first. Each desktop is its own image (`assemble_gnome_rootfs.py --desktop NAME`,
 `build_iso.py --desktop NAME`); the base system, drivers and services are shared.
 
-During desktop bring-up, both graphical profiles ship the pinned upstream
-`gnome-backgrounds` package plus the original GNOME Curves, Aqua Foot, and
-Sunset wallpapers in `gnome-classic-favorites`. Curves is the initial desktop;
-Aqua Foot and Sunset are registered in GNOME's wallpaper chooser. Meldra's
-experimental artwork remains optional at `/usr/share/backgrounds/meldra/`.
+Wallpapers come from the desktops' own projects; Meldra ships no artwork of its own. GNOME starts on
+Adwaita (light and dark), COSMIC on GNOME's Glass Chip, and Budgie on its Lake Sherburne photo. Each desktop's
+wallpaper chooser also offers the rest of its set, plus GNOME's classic Curves, Aqua Foot and Sunset.
 
 ## GNOME (default)
 

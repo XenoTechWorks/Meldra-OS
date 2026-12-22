@@ -4,6 +4,7 @@
 as truecolor half-block art for fastfetch (`"type": "file-raw"`).
 
     render_fastfetch_logo.py [--radius 13] [--output assets/fastfetch/meldra-logo.ansi] [--plain]
+                             [--svg docs/brand/meldra-logo.svg]
 
 The mark is drawn from the geometry below. Each terminal cell holds two
 square sub-pixels (upper and lower half block), so the ring stays round.
@@ -182,6 +183,19 @@ def to_ansi(cols, rows, cells, plain=False):
     return "\n".join(lines) + "\n"
 
 
+def to_svg(cols, rows, cells, pixel=12):
+    """The same sub-pixels as square blocks, for the README and the website."""
+    rects = []
+    for y, row in enumerate(cells):
+        for x, colour in enumerate(row):
+            if colour is not None:
+                rects.append(f'<rect x="{x*pixel}" y="{y*pixel}" width="{pixel}" height="{pixel}" '
+                             f'fill="#{colour[0]:02x}{colour[1]:02x}{colour[2]:02x}"/>')
+    w, h = cols * pixel, 2 * rows * pixel
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
+            f'shape-rendering="crispEdges">\n<title>Meldra OS</title>\n' + "\n".join(rects) + "\n</svg>\n")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--style", choices=("square", "mark"), default="square")
@@ -189,11 +203,16 @@ def main() -> int:
     ap.add_argument("--radius", type=int, default=13)
     ap.add_argument("--output", type=Path, default=Path("assets/fastfetch/meldra-logo.ansi"))
     ap.add_argument("--plain", action="store_true", help="print the shape without colour and exit")
+    ap.add_argument("--svg", type=Path, help="also write the blocks as an SVG image")
     args = ap.parse_args()
     cols, rows, cells = render_square(args.size) if args.style == "square" else render(args.radius)
     if args.plain:
         print(to_ansi(cols, rows, cells, plain=True), end="")
         return 0
+    if args.svg:
+        args.svg.parent.mkdir(parents=True, exist_ok=True)
+        args.svg.write_text(to_svg(cols, rows, cells), encoding="utf-8")
+        print(f"{args.svg}: SVG")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(to_ansi(cols, rows, cells), encoding="utf-8")
     print(f"{args.output}: {cols} columns x {rows} rows")
