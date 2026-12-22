@@ -47,6 +47,8 @@ ROOTS = (
     "gnome-console", "gnome-text-editor", "nautilus", "gnome-control-center", "udisks", "meldra-backgrounds", "shared-mime-info", "nautilus",
     # Desktop integration used by sandboxed and portal-aware applications.
     "xdg-desktop-portal", "xdg-desktop-portal-gnome",
+    # The web browser.
+    "firefox",
 )
 
 # Budgie (on labwc) instead of GNOME Shell; the GNOME apps, drivers and base services stay the same.
@@ -339,6 +341,14 @@ def main() -> int:
     print(f"stripped debug info from {count} ELF files, saving {saved / 1e6:.0f} MB")
     # Post-install steps, done with the target's own tools.
     schemas = root / "usr/share/glib-2.0/schemas"
+    if (schemas / "org.gnome.shell.gschema.xml").is_file():
+        # GNOME's dash: Firefox and the apps that are installed (upstream's list names Epiphany and others).
+        favorites = [name for name in ("firefox.desktop", "org.gnome.Nautilus.desktop", "org.gnome.Console.desktop",
+                                       "org.gnome.TextEditor.desktop", "org.gnome.Settings.desktop")
+                     if (root / "usr/share/applications" / name).is_file()]
+        (schemas / "60_meldra-favorites.gschema.override").write_text(
+            "[org.gnome.shell]\nfavorite-apps=[" + ", ".join(f"'{name}'" for name in favorites) + "]\n",
+            encoding="utf-8")
     if schemas.is_dir():
         run_target(root, "/usr/bin/glib-compile-schemas", str(schemas))
     # The MIME database: what file types exist (thumbnailers, Files and "Open With" are chosen by type).

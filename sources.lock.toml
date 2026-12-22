@@ -1846,3 +1846,9 @@ version = "4.7.5"
 url = "https://github.com/plougher/squashfs-tools/releases/download/4.7.5/squashfs-tools-4.7.5.tar.gz"
 sha256 = "547b7b7f4d2e44bf91b6fc554664850c69563701deab9fd9cd7e21f694c88ea6"
 role = "mksquashfs, which packs the live ISO's compressed root (build-time host tool, built from source; GitHub-recorded digest)"
+
+[gnome.firefox]
+version = "162.0.2"
+url = "https://archive.mozilla.org/pub/firefox/releases/162.0.2/linux-x86_64/en-US/firefox-162.0.2.tar.xz"
+sha256 = "3d49013a713e8b3d17782bfc691fc1990f8a29b95c6548b6916b9c7a15106a31"
+role = "Firefox web browser: Mozilla's official build, verified with SHA512SUMS signed by the Mozilla Software Releases key 14F26682D0916CDD81E37B6D61B7B526D98F0353 (sha512 838bb64b...b39aa)"

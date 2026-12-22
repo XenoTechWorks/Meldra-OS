@@ -1012,6 +1012,75 @@ def meldra_crypt_initramfs_build(pkg: Package, lock: dict, cache: Path, work: Pa
           output / f"{pkg.name}-{lock['version']}.kiln")
 
 
+def firefox_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """Firefox: Mozilla's official Linux build (its tarball is pinned; the pin's role records the signed SHA512SUMS
+    it was checked against), installed in /usr/lib/firefox. Every library it links must come from the packages it
+    depends on, which is checked here against a sysroot of them. Firefox's own updater is turned off by policy:
+    Meldra's update system replaces the whole package."""
+    unit = work / pkg.name
+    unit.mkdir()
+    upstream = source(lock, cache, unit / "source")
+    stage = unit / "package/root"
+    app = stage / "usr/lib/firefox"
+    app.parent.mkdir(parents=True)
+    shutil.copytree(upstream, app, symlinks=True)
+    for updater in ("updater", "updater.ini", "update-settings.ini", "pingsender"):
+        path = app / updater
+        if path.exists():
+            path.unlink()
+    (app / "distribution").mkdir(exist_ok=True)
+    (app / "distribution/policies.json").write_text(
+        '{\n  "policies": {\n    "DisableAppUpdate": true,\n    "DontCheckDefaultBrowser": true\n  }\n}\n',
+        encoding="utf-8")
+    (stage / "usr/bin").mkdir(parents=True)
+    (stage / "usr/bin/firefox").symlink_to("../lib/firefox/firefox")
+    for size in (16, 32, 48, 64, 128):
+        icon = app / f"browser/chrome/icons/default/default{size}.png"
+        if icon.is_file():
+            target = stage / f"usr/share/icons/hicolor/{size}x{size}/apps/firefox.png"
+            target.parent.mkdir(parents=True)
+            shutil.copy2(icon, target)
+    applications = stage / "usr/share/applications"
+    applications.mkdir(parents=True)
+    (applications / "firefox.desktop").write_text("""[Desktop Entry]
+Name=Firefox
+GenericName=Web Browser
+Comment=Browse the web
+Exec=firefox %u
+Icon=firefox
+Terminal=false
+Type=Application
+StartupWMClass=firefox
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;application/pdf;
+Categories=Network;WebBrowser;
+Keywords=web;browser;internet;
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=firefox --new-window %u
+
+[Desktop Action new-private-window]
+Name=New Private Window
+Exec=firefox --private-window %u
+""", encoding="utf-8")
+    # Every NEEDED library is bundled with Firefox or provided by a dependency.
+    sysroot = desktop.make_sysroot(output, unit, pkg.deps)
+    bundled = {path.name for path in app.rglob("*.so*")}
+    available = {path.name for directory in ("usr/lib", "usr/lib64", "lib64", "lib") if (sysroot / directory).is_dir()
+                 for path in (sysroot / directory).iterdir()}
+    missing = set()
+    for path in app.rglob("*"):
+        if path.is_file() and not path.is_symlink() and path.read_bytes()[:4] == b"\x7fELF":
+            dynamic = subprocess.run(["readelf", "-d", str(path)], capture_output=True, text=True).stdout
+            for soname in re.findall(r"\(NEEDED\)\s+Shared library: \[([^\]]+)\]", dynamic):
+                if soname not in bundled and soname not in available:
+                    missing.add(f"{path.relative_to(app)} needs {soname}")
+    if missing:
+        raise RuntimeError("firefox: libraries no dependency provides:\n  " + "\n  ".join(sorted(missing)))
+    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
+
+
 def lz4_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
     """lz4: plain Makefiles; only the library is built and shipped."""
     unit = work / pkg.name
@@ -1815,11 +1884,13 @@ def cosmic_bg_default_wallpaper(stage: Path) -> None:
 
 
 def cosmic_dock_favorites(stage: Path) -> None:
-    """The dock's default favourites include Firefox and COSMIC Store, which Meldra does not ship (they show as
-    grey placeholder icons that open nothing): keep only the apps that are installed."""
+    """The dock's default favourites include COSMIC Store, which Meldra does not ship (it would show as a grey
+    placeholder icon that opens nothing). Firefox, also among them, is installed by the firefox package."""
     favorites = stage / "usr/share/cosmic/com.system76.CosmicAppList/v1/favorites"
     text = favorites.read_text(encoding="utf-8")
-    for app in ("firefox", "com.system76.CosmicStore"):
+    if '"firefox",' not in text:
+        raise RuntimeError("cosmic-applets: firefox not in the default dock favourites any more")
+    for app in ("com.system76.CosmicStore",):
         if f'"{app}",' not in text:
             raise RuntimeError(f"cosmic-applets: {app} not in the default dock favourites any more")
         text = re.sub(rf'\n\s*"{re.escape(app)}",', "", text)
@@ -3170,6 +3241,11 @@ PACKAGES = [
             options=("--buildtype=release", "-Db_ndebug=true", "-Denable_tools=false", "-Denable_tests=false",
                      "-Denable_examples=false", "-Denable_asm=true")),
     *COSMIC_PACKAGES,
+    # The web browser, for every desktop (Mozilla's signed build; see firefox_build).
+    Package("firefox", ("glibc", "gcc-runtime", "glib", "gtk3", "pango", "cairo", "gdk-pixbuf", "dbus", "fontconfig",
+                        "freetype", "libx11", "libxcb", "libxext", "libxrandr", "libxcomposite", "libxdamage",
+                        "libxfixes", "libxi", "libxtst", "libxcursor", "libxrender", "libxkbcommon", "alsa-lib",
+                        "pulseaudio", "at-spi2-core", "mesa"), kind="custom"),
 ]
 
 
