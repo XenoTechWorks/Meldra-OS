@@ -51,7 +51,9 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
   `kind="cosmic"` recipes and boots in QEMU from `assemble_gnome_rootfs.py --desktop cosmic`: cosmic-comp, the panel
   and its applets, dock, wallpaper, Terminal and Settings work.
   - [ ] AVIF wallpapers (cosmic-bg and cosmic-settings are built without `avif`, which needs libdav1d).
-  - [ ] A COSMIC smoke test like `gnome_smoke.py`.
+  - [x] Smoke tests for every desktop: `make gnome-smoke`, `make budgie-smoke`, `make cosmic-smoke`.
+  - [ ] A smaller COSMIC image: the live system unpacks into RAM, and its 2.1 GB need a 6 GB machine (it still
+    carries GNOME services COSMIC does not use).
 
 ### M4 — KDE Plasma
 

@@ -36,7 +36,10 @@ settings daemon, portal and apps (Files, Terminal, Text Editor). Each component 
 Meldra's sysroot and installed by its own upstream recipe. cosmic-session runs with logind (elogind) and without
 systemd; `start-cosmic` gives it a session bus and the audio services. It boots in QEMU with its panel, dock,
 wallpaper, Terminal and Settings working. Not yet: AVIF wallpapers (no libdav1d), and Firefox and COSMIC Store,
-which are left out of the dock.
+which are left out of the dock. The live image unpacks into RAM and needs about 6 GB.
+
+Each desktop has a smoke test (`make gnome-smoke`, `make budgie-smoke`, `make cosmic-smoke`): it boots the
+image, waits for the shell, and checks the network, a mouse click and a key press.
 
 Build it with `build_gnome_platform.py --keep NAME` (or the whole set by name): `--keep` keeps the work directory
 fixed, so the cargo output kept in `build/cargo-target/` is reused instead of rebuilt.
