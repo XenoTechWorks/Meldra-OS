@@ -115,6 +115,7 @@ SETUID_ALLOWLIST = frozenset({
     ("dbus", "root/usr/libexec/dbus-daemon-launch-helper"),       # starts system bus services on demand
     ("polkit", "root/usr/bin/pkexec"),                            # runs one program as root once polkit agrees
     ("fuse3", "root/usr/bin/fusermount3"),                       # mounts document-portal FUSE filesystems
+    ("sudo", "root/usr/bin/sudo"),                               # runs commands as root for the wheel group
     ("linux-pam", "root/usr/sbin/unix_chkpwd"),                  # checks only the caller's own password, for
                                                                  # PAM run as that user (the lock screen)
 })
@@ -159,11 +160,13 @@ def install(package: Path, root: Path, upgrade: bool = False) -> str:
         record_path = database / f"{name}.json"
         old_files: dict[str, dict] = {}
         old_version = None
+        old_reason = None
         if record_path.exists():
             if not upgrade:
                 raise PackageError(f"{name} is already installed")
             old_record = json.loads(record_path.read_text(encoding="utf-8"))
             old_version = old_record.get("version")
+            old_reason = old_record.get("reason")
             old_files = {item["path"]: item for item in old_record.get("files", [])}
         files = []
         kept_config = []
@@ -229,6 +232,8 @@ def install(package: Path, root: Path, upgrade: bool = False) -> str:
             "dependencies": dependencies,
             "files": files,
         }
+        if old_reason:
+            record["reason"] = old_reason   # explicit, or a dependency (kiln -Rs and -Qdt use it)
         temporary_record = record_path.with_name(record_path.name + ".tmp")
         temporary_record.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
         temporary_record.replace(record_path)
@@ -273,6 +278,15 @@ def remove(name: str, root: Path) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    import sys
+    arguments = sys.argv[1:] if argv is None else argv
+    # The word commands below are what the build tools use; everything else is pacman-style (kiln -Syu,
+    # kiln -S NAME, kiln -R NAME, kiln -Q...): see kiln/pacman.py.
+    words = [argument for number, argument in enumerate(arguments)
+             if not argument.startswith("-") and (number == 0 or arguments[number - 1] != "--root")]
+    if not words or words[0] not in ("install", "upgrade", "build", "list", "remove"):
+        from . import pacman
+        return pacman.main(arguments or ["-h"])
     parser = argparse.ArgumentParser(prog="kiln", description="Kiln package manager for Meldra OS")
     parser.add_argument("--root", type=Path, default=Path("/"), help="alternate system root")
     commands = parser.add_subparsers(dest="command", required=True)

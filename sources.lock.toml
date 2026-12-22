@@ -789,6 +789,18 @@ url = "https://www.greenwoodsoftware.com/less/less-710.tar.gz"
 sha256 = "d1008fb78dcae1323ddab664bcb352a61f022b1b131bd8018548e021d975ec7a"
 role = "real shell toolset; sha512 matches Alpine's APKBUILD"
 
+[gnome.sudo]
+version = "1.9.17p2"
+url = "https://www.sudo.ws/dist/sudo-1.9.17p2.tar.gz"
+sha256 = "4a38a1ab3adb1199257edc2a7c4a2bd714665eb605b04368843b06dada2cfcfb"
+role = "administration for the wheel group; the .sig is signed by Todd C. Miller (59D1E9CCBA2B376704FDD35BA9F4C021CEA470FB)"
+
+[gnome.nano]
+version = "9.4"
+url = "https://www.nano-editor.org/dist/latest/nano-9.4.tar.xz"
+sha256 = "f3b688f50d7458cd6cfcea1200a8dad7405fe92da7036200eb7ecf42480c99be"
+role = "terminal text editor, preinstalled; the .asc is signed by Benno Schulenberg (168E6F4297BFD7A79AFD4496514BBE2EB8E1961F)"
+
 [gnome.procps_ng]
 version = "4.0.7"
 url = "https://sourceforge.net/projects/procps-ng/files/Production/procps-ng-4.0.7.tar.xz"

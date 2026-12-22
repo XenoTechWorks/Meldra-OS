@@ -1,18 +1,37 @@
-# Updates
+# Packages and updates
 
-Installed Meldra systems update from a signed package repository with `meldra-update` (`update/meldra-update`,
-shipped in the `meldra-update` package).
+Kiln is Meldra's package manager. It installs, upgrades and removes packages from Meldra's signed package
+repository, with pacman's commands (`kiln/pacman.py`; the repository side is `kiln/sync.py`).
 
-## On an installed system
+## Using Kiln
 
 ```sh
-meldra-update check          # lists what would change; exit status 10 when updates are available
-sudo meldra-update apply     # downloads, verifies and installs (asks first; --yes does not)
-meldra-update status         # the repository and the last index applied
+kiln -Ss editor              # search the repository
+kiln -Si gnome-text-editor   # details: version, dependencies, download size
+sudo kiln -S gnome-text-editor   # install, with everything it needs
+sudo kiln -Syu               # refresh the repository index and upgrade everything
+sudo kiln -R NAME            # remove a package (-Rs: also the dependencies nothing else needs)
+kiln -Q                      # installed packages (-Qi NAME details, -Ql NAME files, -Qo PATH owner)
+kiln -Qu                     # upgrades waiting (after kiln -Sy)
+kiln -Qdt                    # dependencies nothing needs any more
+sudo kiln -U file.kiln       # install a package file
+sudo kiln -Sc                # empty the download cache
 ```
 
-The repository address is `url` in `/etc/meldra/update.conf`. The live system refuses to update (its changes are
-lost at shutdown).
+`--noconfirm` skips the question, and `--needed` skips packages that are already current. On a terminal Kiln shows
+colour and progress bars (`NO_COLOR` turns colour off); piped, it prints plain lines. The first `-S` on a new
+system fetches the repository index by itself.
+
+Kiln records why each package is installed (you asked for it, or something needed it), which is what `-Rs` and
+`-Qdt` go by. It refuses to remove packages the system cannot start without (`ESSENTIAL` in `kiln/sync.py`), and
+anything another installed package still needs.
+
+`meldra-update` remains as a shortcut: `meldra-update check` runs `kiln -Sy` and `kiln -Qu` (exit status 10 when
+updates are waiting), `sudo meldra-update apply` runs `kiln -Syu`, and `meldra-update status` shows the
+repository and the last upgrade.
+
+The repository address is `url` in `/etc/meldra/update.conf`. On the live system Kiln works too, with a warning:
+what it installs lasts until shutdown and uses memory.
 
 ## What is trusted, and how
 

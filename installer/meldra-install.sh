@@ -294,7 +294,7 @@ else
     sed -i '/^# meldra-live-autologin/,$d' "$target/etc/greetd/config.toml"
 fi
 # The live image's installer permission and its "Install Meldra" launcher have no place on an installed system.
-rm -f "$target/etc/polkit-1/rules.d/50-meldra-live-installer.rules" \
+rm -f "$target/etc/polkit-1/rules.d/50-meldra-live-installer.rules" "$target/etc/sudoers.d/10-meldra-live" \
       "$target/usr/share/applications/org.meldra.Installer.desktop"
 mkdir -p "$target/home/$user"
 chown 1000:1000 "$target/home/$user"

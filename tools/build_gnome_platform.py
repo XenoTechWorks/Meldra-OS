@@ -70,7 +70,8 @@ def pin(lock_data: dict, name: str) -> dict:
 class Package:
     def __init__(self, name, deps, kind="meson", options=(), pattern=None, post=None, env=None,
                  introspect=False, rust=False, target_tools=None, host_python=False, patches=(),
-                 host_programs=(), source_tools=(), wraps=(), bindgen=False):
+                 host_programs=(), source_tools=(), wraps=(), bindgen=False, install_args=()):
+        self.install_args = tuple(install_args)  # extra `make install` arguments (autotools)
         # Meson subprojects (.wrap files in the source) to fetch before the offline setup, checked against the
         # hashes those wrap files pin; bindgen: put the pinned bindgen host tool on PATH.
         self.wraps = tuple(wraps)
@@ -329,7 +330,7 @@ def cross_autotools_build(pkg: Package, lock: dict, cache: Path, work: Path, out
     subprocess.run([str(upstream / "configure"), "--build=x86_64-pc-linux-gnu", "--host=x86_64-unknown-linux-gnu",
                     "--prefix=/usr", *pkg.options], cwd=build_dir, env=env, check=True)
     subprocess.run(["make", f"-j{os.environ.get('MELDRA_JOBS', '2')}"], cwd=build_dir, env=env, check=True)
-    subprocess.run(["make", "install", f"DESTDIR={stage}"], cwd=build_dir, env=env, check=True)
+    subprocess.run(["make", "install", f"DESTDIR={stage}", *pkg.install_args], cwd=build_dir, env=env, check=True)
     if pkg.post:
         pkg.post(stage, upstream, build_dir)
     if not (stage / pkg.pattern).exists():
@@ -1862,6 +1863,40 @@ def meldra_greeter_build(pkg: Package, lock: dict, cache: Path, work: Path, outp
         (stage / target).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source_file, stage / target)
     build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
+
+
+def sudo_post(stage: Path, *_: Path) -> None:
+    """Members of wheel may run anything as root after giving their own password; sudo's PAM stack."""
+    sudoers = stage / "etc/sudoers"
+    sudoers.unlink(missing_ok=True)   # sudo installs it read-only (0440)
+    sudoers.write_text(
+        "## Meldra OS: edit with visudo, or add files to /etc/sudoers.d.\n"
+        "Defaults env_reset\n"
+        "Defaults pwfeedback\n"
+        "Defaults editor=/usr/bin/nano:/bin/vi\n"
+        "root ALL=(ALL:ALL) ALL\n"
+        "%wheel ALL=(ALL:ALL) ALL\n"
+        "@includedir /etc/sudoers.d\n", encoding="utf-8")
+    sudoers.chmod(0o440)
+    (stage / "etc/sudoers.d").mkdir(exist_ok=True)
+    (stage / "etc/sudoers.dist").unlink(missing_ok=True)
+    (stage / "etc/pam.d").mkdir(exist_ok=True)
+    (stage / "etc/pam.d/sudo").write_text(
+        "# sudo: the user's own password, then a session for the command.\n"
+        "auth      required  pam_unix.so\n"
+        "account   required  pam_unix.so\n"
+        "session   required  pam_unix.so\n", encoding="utf-8")
+    for unwanted in ("usr/share/doc", "usr/include", "run", "var"):
+        shutil.rmtree(stage / unwanted, ignore_errors=True)
+
+
+def nano_post(stage: Path, *_: Path) -> None:
+    """Syntax highlighting for every language nano knows, plus line numbers and mouse support, for everyone."""
+    (stage / "etc").mkdir(parents=True, exist_ok=True)
+    (stage / "etc/nanorc").write_text(
+        "# Meldra's defaults for nano; your own ~/.config/nano/nanorc can change any of them.\n"
+        'include "/usr/share/nano/*.nanorc"\n'
+        "set linenumbers\nset mouse\nset autoindent\nset indicator\nset constantshow\n", encoding="utf-8")
 
 
 def meldra_reauth_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
@@ -3402,6 +3437,21 @@ PACKAGES = [
     # configure cannot run its strcasecmp test when cross-compiling; glibc's strcasecmp is correct.
     Package("diffutils", ("glibc",), kind="cross-autotools", options=("--disable-nls",), pattern="usr/bin/diff",
             env={"gl_cv_func_strcasecmp_works": "yes"}),
+    # sudo: how the first user (in the wheel group) administers the system; root is locked on installed systems.
+    Package("sudo", ("glibc", "linux-pam", "zlib"), kind="cross-autotools",
+            options=("--sysconfdir=/etc", "--libexecdir=/usr/lib", "--with-pam", "--without-sendmail",
+                     "--disable-nls", "--with-rundir=/run/sudo", "--with-vardir=/var/db/sudo",
+                     "--with-editor=/usr/bin/nano", "--with-env-editor", "--enable-static-sudoers",
+                     "--with-secure-path-value=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                     "--with-secure-path", "--with-passprompt=[sudo] password for %p: "),
+            install_args=("INSTALL_OWNER=",), pattern="usr/bin/sudo", post=sudo_post),
+    Package("nano", ("glibc", "ncurses"), kind="cross-autotools",
+            # Cross-compiling, configure guesses that glibc's open(), fcntl.h and getopt are broken and swaps in
+            # gnulib's replacements, one of which does not compile; these are glibc's actual answers.
+            options=("--sysconfdir=/etc", "--disable-nls", "--enable-utf8", "gl_cv_func_open_slash=yes",
+                     "gl_cv_header_working_fcntl_h=yes", "gl_cv_func_getopt_gnu=yes",
+                     "gl_cv_func_fcntl_f_dupfd_cloexec=yes", "gl_cv_func_memchr_works=yes"),
+            pattern="usr/bin/nano", post=nano_post),
     Package("less", ("glibc", "ncurses"), kind="cross-autotools", options=("--sysconfdir=/etc",), pattern="usr/bin/less"),
     Package("procps-ng", ("glibc", "ncurses"), kind="cross-autotools",
             options=("--disable-nls", "--without-systemd", "--disable-static", "--disable-kill", "--libdir=/usr/lib"),

@@ -45,8 +45,9 @@ breaking Linux compatibility.
 - **Secure Boot:** Microsoft-signed shim → signed GRUB → signed kernel → signed modules. You enroll Meldra's key
   once ([how](docs/secure-boot.md)).
 - **A seven-step installer** with encryption, install alongside other systems, and a swap file.
-- **Signed updates** with `meldra-update`, keeping the previous kernel bootable ([details](docs/updates.md)).
+- **Kiln, a pacman-style package manager**: `sudo kiln -S gnome-text-editor`, `sudo kiln -Syu`, with signed packages, dependencies and progress bars; updates keep the previous kernel bootable ([details](docs/updates.md)).
 - **Fonts** for Chinese, Japanese and Korean, colour emoji, and each desktop's own interface fonts.
+- **sudo and nano** preinstalled: the first user administers the system with `sudo`, and nano (with syntax highlighting) is the default editor.
 - **Orca** screen reader, NetworkManager, PipeWire and BlueZ on every desktop.
 
 ## Try it

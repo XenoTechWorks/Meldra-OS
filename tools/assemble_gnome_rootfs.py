@@ -47,7 +47,7 @@ ROOTS = (
     # Screen reader (Super+Alt+S, or Settings > Accessibility): Orca, speech-dispatcher, espeak-ng.
     "orca",
     # A real shell for the terminal: bash and the GNU/procps tools (busybox remains /bin/sh for system scripts).
-    "bash", "coreutils", "grep", "sed", "findutils", "gawk", "diffutils", "less", "procps-ng", "fastfetch",
+    "bash", "coreutils", "grep", "sed", "findutils", "gawk", "diffutils", "less", "nano", "sudo", "procps-ng", "fastfetch",
     # Drivers and firmware (modules load through eudev + kmod), GPU acceleration, Wi-Fi, audio.
     "kmod", "linux-firmware", "sof-firmware", "microcode", "wireless-regdb", "mesa", "vulkan-loader", "networkmanager", "wpa-supplicant", "pipewire",
     "wireplumber", "bluez",
@@ -331,6 +331,12 @@ def main() -> int:
     rules = etc / "polkit-1/rules.d"
     rules.mkdir(parents=True, exist_ok=True)
     shutil.copy2("installer/50-meldra-live-installer.rules", rules / "50-meldra-live-installer.rules")
+    # The live account has no password, so sudo asks for none there; the installer removes this file.
+    live_sudo = root / "etc/sudoers.d/10-meldra-live"
+    live_sudo.parent.mkdir(parents=True, exist_ok=True)
+    live_sudo.write_text("# Live system only (removed when Meldra is installed).\nmeldra ALL=(ALL:ALL) NOPASSWD: ALL\n",
+                         encoding="utf-8")
+    live_sudo.chmod(0o440)
 
     # Modules live in /usr/lib/modules (kmod is built for that); /lib/modules points there for anything that
     # still looks in the traditional place.
