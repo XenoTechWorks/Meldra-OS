@@ -35,13 +35,21 @@ COSMIC epoch 1.12.0 from System76: cosmic-comp (a Smithay compositor) with its p
 settings daemon, portal and apps (Files, Terminal, Text Editor). Each component is cross-built with cargo against
 Meldra's sysroot and installed by its own upstream recipe. cosmic-session runs with logind (elogind) and without
 systemd; `start-cosmic` gives it a session bus and the audio services. It boots in QEMU with its panel, dock,
-wallpaper, Terminal and Settings working. AVIF wallpapers decode through dav1d. Not yet: Firefox and COSMIC Store, which are left out of the dock. The live image unpacks into RAM and needs about 6 GB.
+wallpaper, Terminal and Settings working. AVIF wallpapers decode through dav1d. Not yet: Firefox and COSMIC Store, which are left out of the dock.
 
 Each desktop has a smoke test (`make gnome-smoke`, `make budgie-smoke`, `make cosmic-smoke`): it boots the
 image, waits for the shell, and checks the network, a mouse click and a key press.
 
 Build it with `build_gnome_platform.py --keep NAME` (or the whole set by name): `--keep` keeps the work directory
 fixed, so the cargo output kept in `build/cargo-target/` is reused instead of rebuilt.
+
+## Live ISOs
+
+`make gnome-iso`, `make budgie-iso` and `make cosmic-iso` pack the assembled root as a compressed squashfs
+(`live/root.sfs`). A small initramfs (`init/live-init.sh`) finds the medium, mounts the squashfs read-only and puts a
+RAM overlay over it, so the live system reads files as it needs them and only what the session writes uses RAM. The
+medium stays mounted at `/mnt/meldra-live/medium`. The second boot entry, *copy to RAM* (`meldra.toram`), copies the
+squashfs into memory first so the medium can be removed. mksquashfs is built from the pinned source on first use.
 
 ## Labwc (alternative)
 

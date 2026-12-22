@@ -52,8 +52,9 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
   and its applets, dock, wallpaper, Terminal and Settings work.
   - [x] AVIF wallpapers: dav1d 1.5.5 (with its x86 assembly, through a nasm built for the build machine).
   - [x] Smoke tests for every desktop: `make gnome-smoke`, `make budgie-smoke`, `make cosmic-smoke`.
-  - [ ] A smaller COSMIC image: the live system unpacks into RAM, and its 2.1 GB need a 6 GB machine (it still
-    carries GNOME services COSMIC does not use).
+  - [x] Live ISOs no longer unpack into RAM: the root is a zstd squashfs read from the medium under a RAM overlay
+    (`build_iso.py --rootfs`), so COSMIC boots in 2 GB (about 600 MB in use at the desktop) instead of 6 GB.
+  - [ ] Leave the GNOME services COSMIC does not use out of its image.
 
 ### M4 — KDE Plasma
 

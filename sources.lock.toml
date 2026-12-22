@@ -1840,3 +1840,9 @@ version = "1.5.5"
 url = "https://downloads.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz"
 sha256 = "ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e"
 role = "AV1 decoder, for AVIF images (cosmic-bg, cosmic-settings)"
+
+[host_tools.squashfs_tools]
+version = "4.7.5"
+url = "https://github.com/plougher/squashfs-tools/releases/download/4.7.5/squashfs-tools-4.7.5.tar.gz"
+sha256 = "547b7b7f4d2e44bf91b6fc554664850c69563701deab9fd9cd7e21f694c88ea6"
+role = "mksquashfs, which packs the live ISO's compressed root (build-time host tool, built from source; GitHub-recorded digest)"

@@ -77,7 +77,7 @@ name=${disk##*/}
 if grep -q "^/dev/$name" /proc/mounts; then
     die "$disk (or one of its partitions) is mounted; unmount it first"
 fi
-for source in /source /run/meldra/live; do
+for source in /source /run/meldra/live /mnt/meldra-live/medium; do
     if [ -e "$source" ] && grep -q "^/dev/$name.* $source " /proc/mounts; then
         die "$disk holds the live system"
     fi

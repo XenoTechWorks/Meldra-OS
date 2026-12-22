@@ -1,4 +1,4 @@
-.PHONY: all check test audit sources kernel-config kernel glibc init packages graphics-packages desktop-libs fonts xkeyboard-config labwc gnome-backgrounds gnome-classics rootfs desktop-rootfs desktop-initramfs desktop-preview gnome-iso gnome-smoke budgie-smoke cosmic-smoke gnome-power-smoke orca-smoke install-smoke install-storage-smoke install-gui-smoke installer-smoke initramfs boot-smoke labwc-plan gnome-plan status clean
+.PHONY: all check test audit sources kernel-config kernel glibc init packages graphics-packages desktop-libs fonts xkeyboard-config labwc gnome-backgrounds gnome-classics rootfs desktop-rootfs desktop-initramfs desktop-preview gnome-iso budgie-iso cosmic-iso gnome-smoke budgie-smoke cosmic-smoke gnome-power-smoke orca-smoke install-smoke install-storage-smoke install-gui-smoke installer-smoke initramfs boot-smoke labwc-plan gnome-plan status clean
 
 BUSYBOX ?= build/host-src/busybox-1.36.1/busybox
 
@@ -74,8 +74,14 @@ desktop-initramfs: desktop-rootfs
 desktop-preview: desktop-initramfs
 	./scripts/run-desktop-preview.sh
 
-gnome-iso: build/bzImage build/meldra-gnome-initramfs.cpio.gz
-	python3 tools/build_iso.py
+gnome-iso: build/bzImage
+	python3 tools/build_iso.py --desktop gnome --rootfs build/rootfs-gnome --output build/meldra-gnome.iso
+
+budgie-iso: build/bzImage
+	python3 tools/build_iso.py --desktop budgie --rootfs build/rootfs-budgie --output build/meldra-budgie.iso
+
+cosmic-iso: build/bzImage
+	python3 tools/build_iso.py --desktop cosmic --rootfs build/rootfs-cosmic --output build/meldra-cosmic.iso
 
 gnome-smoke:
 	python3 tools/gnome_smoke.py --desktop gnome
