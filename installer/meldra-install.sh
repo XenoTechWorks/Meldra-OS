@@ -350,6 +350,12 @@ elif [ "$encrypt" = yes ]; then
     die "cannot register the encrypted Meldra boot entry outside UEFI mode"
 fi
 
+# Where meldra-update puts a new kernel: the EFI system partition, by its partition UUID.
+esp_partuuid=$(blkid -s PARTUUID -o value "$esp" 2>/dev/null || true)
+fallback_loader=no
+[ "$mode" = erase ] && [ "$encrypt" != yes ] && fallback_loader=yes
+printf 'esp_partuuid=%s\nfallback_loader=%s\n' "$esp_partuuid" "$fallback_loader" > "$target/etc/meldra/boot.conf"
+
 say "step 6/6: writing everything to disk"
 mkdir -p "$target/var/log"
 {

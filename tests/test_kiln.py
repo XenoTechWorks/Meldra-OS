@@ -37,6 +37,62 @@ class PackageManagerTests(unittest.TestCase):
         self.assertEqual(remove("hello", self.root), "removed hello")
         self.assertFalse((self.root / "usr/bin/hello").exists())
 
+    def versioned(self, version: str, files: dict[str, bytes], symlinks: dict[str, str] | None = None) -> Path:
+        path = self.work / f"app-{version}.kiln"
+        with tarfile.open(path, "w:gz") as archive:
+            manifest = f'[package]\nname="app"\nversion="{version}"\n'.encode()
+            info = tarfile.TarInfo("KILN.toml")
+            info.size = len(manifest)
+            archive.addfile(info, io.BytesIO(manifest))
+            for name, data in files.items():
+                info = tarfile.TarInfo(f"root/{name}")
+                info.size = len(data)
+                info.mode = 0o644
+                archive.addfile(info, io.BytesIO(data))
+            for name, target in (symlinks or {}).items():
+                info = tarfile.TarInfo(f"root/{name}")
+                info.type = tarfile.SYMTYPE
+                info.linkname = target
+                archive.addfile(info)
+        return path
+
+    def test_upgrade_replaces_files_and_drops_old_ones(self):
+        install(self.versioned("1", {"usr/bin/app": b"one\n", "usr/share/app/old": b"x"},
+                               {"usr/bin/app-link": "app"}), self.root)
+        result = install(self.versioned("2", {"usr/bin/app": b"two\n", "usr/share/app/new": b"y"},
+                                        {"usr/bin/app-link": "app"}), self.root, upgrade=True)
+        self.assertIn("upgraded app 1 -> 2", result)
+        self.assertEqual((self.root / "usr/bin/app").read_bytes(), b"two\n")
+        self.assertFalse((self.root / "usr/share/app/old").exists())
+        self.assertTrue((self.root / "usr/share/app/new").exists())
+        self.assertTrue((self.root / "usr/bin/app-link").is_symlink())
+        self.assertEqual(list_packages(self.root), ["app 2"])
+        self.assertEqual(remove("app", self.root), "removed app")
+        self.assertFalse((self.root / "usr/bin/app").exists())
+
+    def test_upgrade_keeps_locally_changed_configuration(self):
+        install(self.versioned("1", {"etc/app.conf": b"default=1\n"}), self.root)
+        (self.root / "etc/app.conf").write_bytes(b"mine\n")
+        result = install(self.versioned("2", {"etc/app.conf": b"default=2\n"}), self.root, upgrade=True)
+        self.assertIn("kept your changed /etc/app.conf", result)
+        self.assertEqual((self.root / "etc/app.conf").read_bytes(), b"mine\n")
+        self.assertEqual((self.root / "etc/app.conf.kiln-new").read_bytes(), b"default=2\n")
+
+    def test_upgrade_still_refuses_files_of_other_packages(self):
+        (self.root / "usr/bin").mkdir(parents=True)
+        install(self.versioned("1", {"usr/bin/app": b"one\n"}), self.root)
+        (self.root / "usr/bin/other").write_bytes(b"not ours")
+        with self.assertRaises(PackageError):
+            install(self.versioned("2", {"usr/bin/app": b"two\n", "usr/bin/other": b"x"}), self.root, upgrade=True)
+        self.assertEqual((self.root / "usr/bin/other").read_bytes(), b"not ours")
+        self.assertEqual((self.root / "usr/bin/app").read_bytes(), b"one\n")   # nothing was half-upgraded
+        self.assertEqual(list_packages(self.root), ["app 1"])
+
+    def test_install_without_upgrade_refuses_installed_package(self):
+        install(self.versioned("1", {"usr/bin/app": b"one\n"}), self.root)
+        with self.assertRaises(PackageError):
+            install(self.versioned("2", {"usr/bin/app": b"two\n"}), self.root)
+
     def test_rejects_path_traversal(self):
         with self.assertRaises(PackageError):
             install(self.package(unsafe=True), self.root)

@@ -81,7 +81,10 @@ SETUID_ALLOWLIST = frozenset({
 })
 
 
-def install(package: Path, root: Path) -> str:
+def install(package: Path, root: Path, upgrade: bool = False) -> str:
+    """Install a package. With upgrade, an installed version of the same package is replaced: its files may be
+    overwritten (each atomically), files the new version no longer has are removed, and a configuration file in
+    /etc that was changed locally is kept, the new version going next to it as NAME.kiln-new."""
     with tempfile.TemporaryDirectory(prefix="kiln-") as temporary:
         stage = Path(temporary)
         with tarfile.open(package, "r:*") as archive:
@@ -115,31 +118,84 @@ def install(package: Path, root: Path) -> str:
         if missing:
             raise PackageError(f"missing dependencies for {name}: {', '.join(missing)}")
         record_path = database / f"{name}.json"
+        old_files: dict[str, dict] = {}
+        old_version = None
         if record_path.exists():
-            raise PackageError(f"{name} is already installed")
+            if not upgrade:
+                raise PackageError(f"{name} is already installed")
+            old_record = json.loads(record_path.read_text(encoding="utf-8"))
+            old_version = old_record.get("version")
+            old_files = {item["path"]: item for item in old_record.get("files", [])}
         files = []
+        kept_config = []
+        # Every conflict is found before anything is written, so a refused package changes nothing.
         for source in sorted(p for p in payload.rglob("*") if p.is_file() or p.is_symlink()):
             relative = source.relative_to(payload)
             destination = root / relative
-            if destination.exists() or destination.is_symlink():
+            if (destination.exists() or destination.is_symlink()) and str(relative) not in old_files:
                 raise PackageError(f"file conflict: /{relative}")
+            if destination.is_dir() and not destination.is_symlink():
+                raise PackageError(f"file conflict: /{relative} is a directory")
+        for source in sorted(p for p in payload.rglob("*") if p.is_file() or p.is_symlink()):
+            relative = source.relative_to(payload)
+            destination = root / relative
+            owned = old_files.get(str(relative))
+            if (destination.exists() or destination.is_symlink()) and owned is None:
+                raise PackageError(f"file conflict: /{relative}")
+            if destination.is_dir() and not destination.is_symlink():
+                raise PackageError(f"file conflict: /{relative} is a directory")
             destination.parent.mkdir(parents=True, exist_ok=True)
+            temporary_destination = destination.with_name(destination.name + ".kiln-tmp")
+            if temporary_destination.exists() or temporary_destination.is_symlink():
+                temporary_destination.unlink()
             if source.is_symlink():
                 target = os.readlink(source)
-                destination.symlink_to(target)
+                temporary_destination.symlink_to(target)
+                temporary_destination.replace(destination)
                 files.append({"path": str(relative), "type": "symlink", "target": target})
                 continue
-            temporary_destination = destination.with_name(destination.name + ".kiln-new")
+            if (owned and relative.parts[0] == "etc" and owned.get("type") == "file" and destination.is_file()
+                    and not destination.is_symlink() and _digest(destination) != owned.get("sha256")
+                    and _digest(destination) != _digest(source)):
+                # Changed locally: keep it; the packaged version waits beside it.
+                shutil.copy2(source, destination.with_name(destination.name + ".kiln-new"))
+                kept_config.append(f"/{relative}")
+                files.append({"path": str(relative), "type": "file", "sha256": owned["sha256"]})
+                continue
             shutil.copy2(source, temporary_destination)
             temporary_destination.replace(destination)
             files.append({"path": str(relative), "type": "file", "sha256": _digest(destination)})
+        # Files the old version had and the new one does not.
+        new_paths = {item["path"] for item in files}
+        removed = 0
+        for path_name, item in old_files.items():
+            if path_name in new_paths:
+                continue
+            path = root / path_name
+            if item.get("type") == "symlink":
+                if path.is_symlink():
+                    path.unlink()
+                    removed += 1
+            elif path.is_file() and not path.is_symlink():
+                if Path(path_name).parts[0] == "etc" and _digest(path) != item.get("sha256"):
+                    continue   # a changed configuration file stays
+                path.unlink()
+                removed += 1
         record = {
             "name": name,
             "version": str(version),
+            # The archive's own digest: meldra-update compares it with its index, so a rebuilt package with an
+            # unchanged version number is still recognized as new.
+            "package_sha256": _digest(package),
             "dependencies": dependencies,
             "files": files,
         }
-        record_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        temporary_record = record_path.with_name(record_path.name + ".tmp")
+        temporary_record.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        temporary_record.replace(record_path)
+        notes = "".join(f"\n  kept your changed {path}; the new version is {path}.kiln-new" for path in kept_config)
+        if old_version is not None:
+            return f"upgraded {name} {old_version} -> {version} ({len(files)} files, {removed} removed){notes}"
         return f"installed {name} {version} ({len(files)} files)"
 
 
@@ -183,6 +239,8 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     install_parser = commands.add_parser("install")
     install_parser.add_argument("package", type=Path)
+    upgrade_parser = commands.add_parser("upgrade", help="install, replacing an installed version")
+    upgrade_parser.add_argument("package", type=Path)
     build_parser = commands.add_parser("build")
     build_parser.add_argument("source", type=Path)
     build_parser.add_argument("--output", type=Path)
@@ -192,6 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "install": print(install(args.package, args.root))
+        elif args.command == "upgrade": print(install(args.package, args.root, upgrade=True))
         elif args.command == "build": print(build(args.source, args.output))
         elif args.command == "list": print("\n".join(list_packages(args.root)))
         elif args.command == "remove": print(remove(args.name, args.root))

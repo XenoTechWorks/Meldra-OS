@@ -32,6 +32,13 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
 
 ## Milestones
 
+- [x] A web browser: Firefox 162 (Mozilla's signed official build) on every desktop, and the system CA certificates.
+- [x] Updates: `meldra-update` with a signed index, rollback protection and `kiln upgrade` (`docs/updates.md`).
+  - [ ] Publish the first index (`tools/publish_updates.py upload`), a graphical updater, and automatic checks.
+- [x] A full step-by-step installer (keyboard, time zone, erase or alongside, encryption, swap, account, summary).
+  - [ ] Update `tools/install_gui_smoke.py` for the new installer window.
+- [ ] Fonts for Chinese, Japanese and Korean (Firefox shows boxes for them).
+
 ### M1 — Accessibility, website, login, boot output
 
 - [x] Orca and screen-reader acceptance tests on top of the active AT-SPI bridge (`make orca-smoke`).

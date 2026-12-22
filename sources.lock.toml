@@ -1852,3 +1852,9 @@ version = "162.0.2"
 url = "https://archive.mozilla.org/pub/firefox/releases/162.0.2/linux-x86_64/en-US/firefox-162.0.2.tar.xz"
 sha256 = "3d49013a713e8b3d17782bfc691fc1990f8a29b95c6548b6916b9c7a15106a31"
 role = "Firefox web browser: Mozilla's official build, verified with SHA512SUMS signed by the Mozilla Software Releases key 14F26682D0916CDD81E37B6D61B7B526D98F0353 (sha512 838bb64b...b39aa)"
+
+[gnome.ca_certificates]
+version = "2026.12.03"
+url = "https://curl.se/ca/cacert-2026-12-03.pem"
+sha256 = "e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12"
+role = "Mozilla's root certificates (CA bundle) as extracted by curl.se: the system trust store for OpenSSL, GnuTLS and Python"

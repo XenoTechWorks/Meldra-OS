@@ -3,3 +3,6 @@ __pycache__/
 build/
 upstream/
 artifacts/
+
+# Update signing keys are never committed (tools/publish_updates.py keeps the private key in ~/.config/meldra).
+*.pem

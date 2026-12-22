@@ -7,7 +7,7 @@
 ![Developer Preview](https://img.shields.io/badge/status-developer_preview-f4a261)
 ![Kernel](https://img.shields.io/badge/kernel-6.18.62--meldra-5c7cfa)
 ![libc](https://img.shields.io/badge/userspace-glibc_2.44-7b61ff)
-![Desktop](https://img.shields.io/badge/desktop-Labwc_and_GNOME_Shell_boot-38b000)
+![Desktops](https://img.shields.io/badge/desktops-GNOME_%C2%B7_Budgie_%C2%B7_COSMIC-38b000)
 
 </div>
 
@@ -20,132 +20,128 @@ Linux LTS baseline, then evaluates BSD-derived components one subsystem at a
 time. Every import needs clear provenance, compatible licensing, measurable
 benefit, tests, and a rollback path.
 
-## First graphical milestone
+## Three desktops, one system
 
-Meldra now boots its own kernel and userspace in QEMU, starts **Hearth** as PID
-1, brings up udev and seatd, and launches a native **Labwc** Wayland session.
+Meldra boots its own kernel and userspace, starts **Hearth** as PID 1 and installs everything as **Kiln** packages
+built from pinned sources. Each desktop is its own live ISO on the same base system:
 
-<p align="center">
-  <img src="docs/screenshots/labwc-first-frame.png" width="720" alt="Meldra OS running Labwc in QEMU with its root menu open">
-</p>
+| Desktop | Version | What runs |
+| --- | --- | --- |
+| **GNOME** | Shell 50.6 | Settings, Console, Files, Text Editor, GNOME's portal |
+| **Budgie** | 10.10 on labwc | Panel, Raven, Budgie Control Center, the GNOME apps |
+| **COSMIC** | epoch 1.12.0 | cosmic-comp, panel, dock, launcher, Settings, Files, Terminal, Text Editor |
 
-<p align="center"><em>The first real compositor frame from Meldra OS. The next visual milestone adds the wallpaper, terminal, panel, and launcher.</em></p>
-
-## GNOME Shell boots
-
-Meldra also boots **GNOME Shell 50.6** as a Wayland display server in QEMU: Hearth starts elogind and D-Bus, a
-PAM session is opened for an unprivileged user, and Mutter drives the virtual GPU (software rendering).
+Every desktop has **Firefox** (Mozilla's signed official build), NetworkManager, PipeWire audio, Bluetooth, the
+Orca screen reader, and Meldra's own login screen and installer.
 
 <p align="center">
-  <img src="docs/screenshots/gnome-overview.png" width="720" alt="Meldra OS running GNOME Shell: the Activities Overview with the blue GNOME wallpaper in the workspace thumbnail, the search field and the app grid button">
+  <img src="docs/screenshots/cosmic-desktop.png" width="720" alt="Meldra OS running COSMIC with the Glass Chip wallpaper, the top panel and the dock with Firefox">
 </p>
 
-<p align="center"><em>GNOME Shell's Activities Overview on Meldra OS, with the GNOME wallpaper (decoded by glycin
-inside its bubblewrap sandbox) and the Adwaita icons.</em></p>
+<p align="center"><em>COSMIC on Meldra, from the live ISO in QEMU.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/gnome-desktop.png" width="720" alt="Meldra OS running GNOME Shell: the desktop with the wallpaper and the top bar, after pressing the Super key">
+  <img src="docs/screenshots/budgie-desktop.png" width="720" alt="Meldra OS running Budgie with the Lake Sherburne mountain wallpaper and the bottom panel">
 </p>
 
-<p align="center"><em>The same session after a Super key press sent through QEMU: the Shell left the Overview for the
-desktop. Both frames come from <code>tools/gnome_smoke.py</code>, which boots the image, waits for the Shell, and checks
-that it draws and reacts to the keyboard.</em></p>
+<p align="center"><em>Budgie on Meldra.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/gnome-app-grid.png" width="720" alt="Meldra OS running GNOME Shell: the app grid after a mouse click on the app grid button">
+  <img src="docs/screenshots/gnome-overview.png" width="720" alt="Meldra OS running GNOME Shell: the Activities Overview">
 </p>
 
-<p align="center"><em>The app grid is driven through QEMU's QMP input path. The current image includes Foot and
-three minimal Meldra apps: Files, Text Editor and Settings.</em></p>
+<p align="center"><em>GNOME Shell's Activities Overview on Meldra.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/gnome-terminal.png" width="720" alt="Meldra OS running GNOME Shell with the foot terminal open, showing uname and ls output">
+  <img src="docs/screenshots/firefox-cosmic.png" width="720" alt="Firefox on Meldra showing example.com">
 </p>
 
-<p align="center"><em>The foot terminal, launched from the app grid by mouse and driven from the keyboard.</em></p>
+<p align="center"><em>Firefox, from COSMIC's dock.</em></p>
 
 Working, checked in QEMU:
 
-- **Apps:** GNOME Settings, GNOME Console (bash with GNU coreutils, grep, sed, findutils, gawk, less, procps, and
-  fastfetch with the Meldra logo), GNOME Files (Nautilus) and GNOME Text Editor. Settings' Printers panel is left
-  out until printing (CUPS server, Samba) lands; its About page cannot rename the computer yet.
+- **Apps:** GNOME Settings, Console (bash with GNU coreutils, grep, sed, findutils, gawk, less, procps, and
+  fastfetch with the Meldra logo), Files and Text Editor on GNOME and Budgie; COSMIC's own apps on COSMIC; Firefox
+  everywhere.
 - **GPU acceleration:** Mesa 26 with virgl (QEMU 3D), radeonsi and RADV for AMD (compiled with ACO, no LLVM),
-  nouveau and zink. Checked with virgl: `virgl (AMD Radeon ...)`. Intel (iris) needs LLVM/clang at build time and
-  comes later. GPU, Wi-Fi and network firmware ships xz-compressed (275 MB).
-- **Networking:** NetworkManager with wpa_supplicant (WPA2/WPA3); GNOME shows the network icon with Wired and Wi-Fi
-  tiles. Drivers load automatically (eudev + kmod). Wi-Fi was tested with simulated radios (mac80211_hwsim): scan
-  and a WPA2 connection work; real Wi-Fi cards are untested.
-- **Audio:** PipeWire, WirePlumber and pipewire-pulse; GNOME's volume control works, and a test sound played
-  through an emulated Intel HDA card was recorded with real signal.
-- **Bluetooth:** BlueZ 5.88 and GNOME's Bluetooth panel are integrated, with common USB/UART controller drivers;
-  pairing on physical adapters still needs hardware coverage.
-- **Accessibility and power:** AT-SPI is active for GTK/GNOME applications, and the Orca screen reader (with
-  speech-dispatcher and espeak-ng) starts from Settings or Super+Alt+S; `make orca-smoke` checks that it speaks. elogind power off, reboot, and an
-  ACPI suspend/resume cycle are covered by the QEMU power smoke test.
-- polkit, UPower, AccountsService, GeoClue, and RealtimeKit.
+  nouveau and zink. Intel (iris) needs LLVM/clang at build time and comes later.
+- **Networking:** NetworkManager with wpa_supplicant (WPA2/WPA3), and a system certificate store (Mozilla's root
+  certificates) for HTTPS. Wi-Fi was tested with simulated radios; real Wi-Fi cards are untested.
+- **Audio:** PipeWire, WirePlumber and pipewire-pulse.
+- **Bluetooth:** BlueZ 5.88; pairing on physical adapters still needs hardware coverage.
+- **Accessibility and power:** AT-SPI, and the Orca screen reader (Super+Alt+S); `make orca-smoke` checks that it
+  speaks. Power off, reboot and an ACPI suspend/resume cycle are covered by the power smoke test.
+- **Wallpapers:** AVIF and JPEG XL as well as JPEG and PNG.
+
+## Live ISOs
+
+`make gnome-iso`, `make budgie-iso` and `make cosmic-iso` build ISOs that boot on UEFI and BIOS. The system is a
+compressed squashfs read from the medium as it is used, with a RAM overlay for changes, so COSMIC runs live in
+2 GB of memory. A *copy to RAM* boot entry lets the medium be removed.
+
+## Install to disk
+
+The live system's **Install Meldra** app is a seven-step installer:
+
+1. **Welcome:** checks the computer: UEFI mode and a disk of at least 8 GB are required; memory, mains power and
+   Secure Boot are pointed out.
+2. **Keyboard:** every layout xkeyboard-config knows, searchable.
+3. **Time zone:** every tzdata zone, with country names and the time there.
+4. **Disk:** shows what each disk holds now; erase it, or install alongside other systems on an existing partition.
+   Optional LUKS2 encryption (with the account password or its own) and a swap file.
+5. **Account:** full name, user name, password strength, computer name, automatic login.
+6. **Summary:** every choice, and an explicit acknowledgement before anything is changed.
+7. **Install:** real progress, the full log under Details; a failure shows the log and can save it.
 
 <p align="center">
-  <img src="docs/screenshots/gnome-settings.png" width="720" alt="GNOME Settings on Meldra showing the Network panel with a connected wired connection">
+  <img src="docs/screenshots/installer-welcome.png" width="720" alt="The Install Meldra window: the Welcome step with its checklist">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/gnome-network.png" width="720" alt="GNOME quick settings on Meldra with Wired and Wi-Fi tiles, volume slider and network icon">
+  <img src="docs/screenshots/installer-timezone.png" width="720" alt="The Install Meldra window: the Time zone step, searching for Berlin">
 </p>
 
-## Install to disk and log in
+Installed systems start at Meldra's login screen (`desktop/meldra-greeter.c`, GTK 4, run by greetd in the cage
+kiosk compositor). Secure Boot must be off; encrypted systems ask for their disk password at startup. The
+`meldra-install` command does the same from a shell (`meldra-install --help`).
 
-The live image has an **Install Meldra** app. It asks for a disk, account, computer name, keyboard layout, time
-zone, and optional full-root encryption, then installs Meldra as a UEFI system. Its graphical flow erases the
-chosen disk. The `meldra-install` command also has an expert `--alongside` mode that uses an existing FAT EFI
-partition and a caller-selected root partition without deleting or moving other partitions. Secure Boot must be
-off; encrypted systems ask for their disk password in Meldra's early userspace.
+Checked in QEMU: the graphical installer from COSMIC's launcher onto a blank disk (German layout, Europe/Berlin,
+a 4 GB swap file), then booting the disk and logging in with the password typed in the German layout.
+`tools/install_smoke.py` and `tools/install_storage_smoke.py` cover plain, encrypted, alongside and
+encrypted-alongside installs.
 
-<p align="center">
-  <img src="docs/screenshots/meldra-installer.png" width="720" alt="The Install Meldra window asking for a user name, password and computer name">
-</p>
+## Updates
 
-Installed systems start at the Meldra login screen (`desktop/meldra-greeter.c`, GTK 4): greetd runs it in the
-cage kiosk compositor and starts GNOME after a
-successful login. (GDM is not used: since GNOME 49 it needs systemd, which Meldra does not use.)
-The live image still logs in automatically.
+Installed systems update from Meldra's **signed package repository** with `meldra-update`:
 
-<p align="center">
-  <img src="docs/screenshots/meldra-login.png" width="720" alt="Meldra's login screen with user name and password fields and Restart and Power off buttons">
-</p>
+```sh
+meldra-update check          # what would change
+sudo meldra-update apply     # download, verify and install
+```
 
-Checked in QEMU by `tools/install_smoke.py`: install onto a blank disk, boot it with UEFI firmware, reject a wrong
-password, log in with the right one. Files, the host name and the account survive reboots. Keyboard/time-zone
-selection, encryption, and non-destructive alongside installation are covered by the end-to-end VM matrix but
-still need testing on real hardware.
-
-`tools/install_gui_smoke.py` also launches **Install Meldra** from GNOME's app grid, exercises form validation and
-the erase acknowledgement, completes the graphical installation through polkit, then boots and logs into the
-account created by the UI. `tools/install_storage_smoke.py` covers encrypted, alongside, and encrypted-alongside
-storage layouts while preserving an unrelated sentinel filesystem.
-
-The manual **Installer smoke tests** GitHub Actions workflow runs both matrices against a supplied HTTPS initramfs
-whose SHA-256 digest is verified before QEMU starts. Reports, screenshots, and VM logs are retained as workflow
-artifacts.
+The repository's index is signed with Meldra's Ed25519 update key; images trust only its public half
+(`keys/meldra-update.pub`). An index that does not verify, or one older than the last one applied, is refused,
+and every package must match the SHA-256 in the signed index. Packages are installed with `kiln upgrade`, which
+keeps locally changed configuration files (the new version goes beside them as `.kiln-new`). A new kernel is
+copied to the EFI system partition. See [docs/updates.md](docs/updates.md) for publishing.
 
 ## What works today
 
 | Area | State | Implementation |
 | --- | --- | --- |
 | Kernel | Boots | Linux 6.18.62-meldra with a reproducible config fragment |
-| Early userspace | Boots | musl-static recovery/initramfs path |
+| Early userspace | Boots | musl-static recovery/initramfs path; squashfs live boot |
 | Main userspace ABI | Built | glibc 2.44 |
 | Init system | Running | Hearth service supervisor as PID 1 |
-| Package manager | Tested | Kiln packages with dependency and path-safety checks |
+| Package manager | Tested | Kiln: install, upgrade and remove, with dependency and path-safety checks |
+| Updates | Working in QEMU | `meldra-update`: signed index, rollback protection, kernel to the ESP |
 | Graphics | Accelerated | Mesa 26: virgl, radeonsi/RADV (ACO), nouveau, zink; Intel later |
-| Text and UI | Built | FreeType, Fontconfig, HarfBuzz, FriBidi, Cairo, Pango |
-| Window manager | Running | Labwc 0.9.1 on virtio-vga in QEMU |
-| Desktop assets | Packaged | Current GNOME backgrounds plus Aqua, Curves, and Sunset |
-| GNOME desktop | Usable preview | Shell 50.6, Settings, Console, Files, Text Editor, NetworkManager, PipeWire, desktop portals |
-| Install and login | Working in QEMU | Installer (UEFI, ext4, optional LUKS2/alongside), login screen, persistent home |
+| Desktops | Usable preview | GNOME 50, Budgie 10.10, COSMIC epoch 1.12.0 |
+| Web | Working | Firefox 162, system CA certificates |
+| Install and login | Working in QEMU | Step-by-step installer (UEFI, ext4, optional LUKS2, alongside, swap), login screen |
 
-Meldra is an installable developer preview, not yet a daily-driver OS. Broader
-hardware testing, recovery, signed updates, and security/release engineering
-remain before that claim would be responsible.
+Meldra is an installable developer preview, not yet a daily-driver OS. Real-hardware testing, recovery, and
+security and release engineering remain before that claim would be responsible.
 
 ## Architecture
 
@@ -155,7 +151,7 @@ remain before that claim would be responsible.
           ┌─────────────────┼─────────────────┐
           │                 │                 │
    Linux 6.18 LTS      Meldra userspace   Desktop profiles
-   drivers + ABI       Hearth + Kiln      Labwc / GNOME
+   drivers + ABI       Hearth + Kiln      GNOME, Budgie, COSMIC
           │                 │                 │
           └──────── reviewed subsystem adapters ────────┘
                             │
@@ -192,11 +188,18 @@ make fonts
 make xkeyboard-config
 make labwc
 
-# Assemble and pack the graphical preview from a fresh build tree
-make desktop-initramfs
+# Build every desktop package (one at a time, from pinned sources)
+python3 tools/build_gnome_platform.py --all
 
-# Boot the real Meldra graphical image
-./scripts/run-desktop-preview.sh
+# Assemble a desktop and build its live ISO (gnome, budgie or cosmic)
+python3 tools/assemble_gnome_rootfs.py --desktop cosmic --root build/rootfs-cosmic --packages build/packages
+make cosmic-iso
+
+# Boot it in QEMU
+python3 tools/meldra_vm.py start --iso build/meldra-cosmic.iso --uefi --memory 2048
+
+# Smoke-test each desktop
+make gnome-smoke budgie-smoke cosmic-smoke
 ```
 
 For the smaller serial-only smoke test:
@@ -206,7 +209,8 @@ make boot-smoke
 ```
 
 Installer checks require the assembled GNOME initramfs. The aggregate target runs the storage matrix first and
-then drives the graphical installer from GNOME's app grid:
+then drives the graphical installer from GNOME's app grid (the graphical test still targets the previous installer
+window and needs updating for the new one):
 
 ```sh
 make installer-smoke
@@ -234,7 +238,9 @@ for each one on every console during boot, and performs orderly shutdown.
 
 Kiln is Meldra's package format and package manager. Packages carry explicit
 dependencies and are installed through traversal-safe, conflict-aware archive
-handling. The current implementation is intentionally small enough to audit.
+handling. `kiln upgrade` replaces an installed version file by file, checks every
+conflict before writing anything, and keeps locally changed files in `/etc`. The
+implementation is intentionally small enough to audit.
 
 ## Repository map
 
@@ -245,7 +251,10 @@ repository.toml                 package dependency and readiness catalog
 kernel/config/                  Meldra kernel configuration fragments
 init/                           Hearth and service definitions
 kiln/                           Kiln package manager
-desktop/labwc/                  Meldra Labwc session configuration
+update/                         meldra-update, the update client
+installer/                      Install Meldra and meldra-install
+keys/                           the public update signing key
+desktop/                        login screen, apps, and Labwc session configuration
 profiles/                       base, Labwc, and GNOME installation profiles
 docs/                           architecture, boot, desktop, security, roadmap
 scripts/                        QEMU smoke and graphical preview launchers
@@ -255,11 +264,11 @@ tests/                          policy, resolver, and package-manager tests
 
 ## Roadmap
 
-1. Add the wallpaper client, Foot terminal, Fuzzel launcher, and Waybar.
-2. Add greetd and a graphical login flow.
-3. Move the preview from a large initramfs to an installable disk image.
-4. Bring up networking, audio, portals, and Polkit.
-5. Port Mutter, GNOME Shell, GDM, and the remaining GNOME platform stack.
+1. Update the graphical installer smoke test for the new installer, and publish the first signed update index.
+2. Hyprland, then KDE Plasma.
+3. Fonts for Chinese, Japanese and Korean text.
+4. Real-hardware testing: laptops, Wi-Fi cards, Bluetooth pairing, suspend/resume.
+5. Recovery: a way to repair a system that does not start.
 6. Begin isolated BSD-subsystem experiments behind stable Linux interfaces.
 
 The detailed delivery gates live in [docs/roadmap.md](docs/roadmap.md), while
@@ -279,5 +288,5 @@ model and [docs/security.md](docs/security.md) defines vulnerability handling.
 
 <div align="center">
   <strong>Meldra OS is under active construction.</strong><br>
-  The first desktop frame exists; the usable desktop comes next.
+  Three desktops, an installer and signed updates run today; real hardware comes next.
 </div>

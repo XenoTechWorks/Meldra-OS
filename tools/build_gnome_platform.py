@@ -31,7 +31,7 @@ from tools.build_graphics_packages import manifest, python_wheel, require_glibc_
 import tools.build_desktop_libraries as desktop
 
 
-OWNED = {"meldra-session": "0.1.0", "meldra-backgrounds": "0.1.0", "meldra-desktop-apps": "0.1.0", "meldra-installer": "0.1.0", "meldra-greeter": "0.1.0", "meldra-crypt-initramfs": "0.1.0",
+OWNED = {"meldra-session": "0.1.0", "meldra-backgrounds": "0.1.0", "meldra-desktop-apps": "0.1.0", "meldra-installer": "0.1.0", "meldra-update": "0.1.0", "meldra-greeter": "0.1.0", "meldra-crypt-initramfs": "0.1.0",
          "gi-typelibs": "1.86.0"}   # built from this repository, so there is no upstream pin
 
 
@@ -1010,6 +1010,43 @@ def meldra_crypt_initramfs_build(pkg: Package, lock: dict, cache: Path, work: Pa
                     "--output", str(stage / "crypt-root-initramfs.img")], check=True)
     build(manifest(stage.parents[2], pkg.name, lock["version"], pkg.deps),
           output / f"{pkg.name}-{lock['version']}.kiln")
+
+
+def meldra_update_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """meldra-update (update/meldra-update), the public half of Meldra's update signing key (keys/), and the
+    repository address: the signed index and packages that tools/publish_updates.py uploads to this project's
+    "updates" release."""
+    del cache
+    stage = work / pkg.name / "package/root"
+    (stage / "usr/bin").mkdir(parents=True)
+    shutil.copy2("update/meldra-update", stage / "usr/bin/meldra-update")
+    (stage / "usr/bin/meldra-update").chmod(0o755)
+    (stage / "usr/share/meldra").mkdir(parents=True)
+    shutil.copy2("keys/meldra-update.pub", stage / "usr/share/meldra/update-key.pub")
+    (stage / "etc/meldra").mkdir(parents=True)
+    (stage / "etc/meldra/update.conf").write_text(
+        "# Where meldra-update finds Meldra's signed package repository (index.json, index.json.sig, packages).\n"
+        "url = https://github.com/XenoTechWorks/Meldra-OS/releases/download/updates/\n", encoding="utf-8")
+    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
+
+
+def ca_certificates_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """The system trust store: Mozilla's root certificates as curl.se extracts them (one pinned, dated PEM bundle),
+    at /etc/ssl/certs/ca-certificates.crt, where OpenSSL, GnuTLS, glib-networking and p11-kit are built to look,
+    and at /etc/ssl/cert.pem, OpenSSL's default file (Python's ssl module uses it)."""
+    import hashlib
+    bundle = cache / Path(lock["url"]).name
+    data = bundle.read_bytes()
+    if hashlib.sha256(data).hexdigest() != lock["sha256"]:
+        raise RuntimeError(f"{bundle} does not match its pinned checksum")
+    if data.count(b"-----BEGIN CERTIFICATE-----") < 100:
+        raise RuntimeError("ca-certificates: the bundle holds suspiciously few certificates")
+    stage = work / pkg.name / "package/root"
+    certs = stage / "etc/ssl/certs"
+    certs.mkdir(parents=True)
+    (certs / "ca-certificates.crt").write_bytes(data)
+    (stage / "etc/ssl/cert.pem").symlink_to("certs/ca-certificates.crt")
+    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
 def firefox_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
@@ -3244,6 +3281,8 @@ PACKAGES = [
             options=("--buildtype=release", "-Db_ndebug=true", "-Denable_tools=false", "-Denable_tests=false",
                      "-Denable_examples=false", "-Denable_asm=true")),
     *COSMIC_PACKAGES,
+    Package("ca-certificates", (), kind="custom"),
+    Package("meldra-update", ("python", "kiln", "openssl", "ca-certificates"), kind="custom"),
     # The web browser, for every desktop (Mozilla's signed build; see firefox_build).
     Package("firefox", ("glibc", "gcc-runtime", "glib", "gtk3", "pango", "cairo", "gdk-pixbuf", "dbus", "fontconfig",
                         "freetype", "libx11", "libxcb", "libxext", "libxrandr", "libxcomposite", "libxdamage",

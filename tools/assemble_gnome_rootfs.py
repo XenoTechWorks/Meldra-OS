@@ -47,8 +47,10 @@ ROOTS = (
     "gnome-console", "gnome-text-editor", "nautilus", "gnome-control-center", "udisks", "meldra-backgrounds", "shared-mime-info", "nautilus",
     # Desktop integration used by sandboxed and portal-aware applications.
     "xdg-desktop-portal", "xdg-desktop-portal-gnome",
-    # The web browser.
-    "firefox",
+    # The web browser, and the root certificates everything else uses for HTTPS.
+    "firefox", "ca-certificates",
+    # Updates from Meldra's signed repository (installed systems only).
+    "meldra-update",
 )
 
 # Budgie (on labwc) instead of GNOME Shell; the GNOME apps, drivers and base services stay the same.
