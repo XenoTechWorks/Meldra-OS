@@ -87,3 +87,11 @@ Meldra ships **five separate ISOs**, one per desktop: GNOME, KDE Plasma, COSMIC,
 the base system (Hearth, Kiln, glibc, kernel, drivers); each adds its desktop's packages and profile.
 
 Run `make status` to see repository-backed gates rather than subjective percentages.
+
+## Known issues
+
+- GNOME's screen lock is off: it needs GNOME's own login manager, which Meldra doesn't use.
+- Console prints "GnuTLS not enabled" when it opens (VTE is built without GnuTLS).
+- Chinese, Japanese and Korean text shows as boxes.
+- Some packages still contain build-machine paths.
+- Nothing has been tested on a physical computer yet.
