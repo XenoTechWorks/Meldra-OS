@@ -102,6 +102,24 @@ def host_intltool(cache: Path, work: Path) -> None:
     os.environ["ACLOCAL_PATH"] = str(prefix / "share/aclocal")
 
 
+def host_nasm(cache: Path, work: Path) -> None:
+    """Build nasm for the build machine (once per run) and put it on PATH: dav1d's x86 code is nasm assembly."""
+    prefix = work / "host-nasm/prefix"
+    if not (prefix / "bin/nasm").is_file():
+        lock = tomllib.loads(Path("sources.lock.toml").read_text(encoding="utf-8"))["host_tools"]["nasm"]
+        (work / "host-nasm").mkdir(exist_ok=True)
+        tool_source = source(lock, cache, work / "host-nasm/source")
+        subprocess.run([str(tool_source / "configure"), f"--prefix={prefix}"], cwd=tool_source, check=True)
+        subprocess.run(["make", "install"], cwd=tool_source, check=True)
+    os.environ["PATH"] = f"{prefix / 'bin'}{os.pathsep}{os.environ['PATH']}"
+
+
+def dav1d_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """dav1d, the AV1 decoder behind AVIF images, with its x86 assembly (nasm from host_nasm)."""
+    host_nasm(cache, work)
+    desktop.build_meson(lock, pkg.name, cache, work, output, pkg.deps, pkg.options, pkg.pattern)
+
+
 def gammastep_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
     """gammastep's configure.ac needs intltool (IT_PROG_INTLTOOL)."""
     host_intltool(cache, work)
@@ -1839,16 +1857,13 @@ COSMIC_PACKAGES = (
     cosmic("cosmic-settings-daemon", COSMIC_GUI + COSMIC_INPUT + ("pipewire", "geoclue", "upower"),
            "usr/bin/cosmic-settings-daemon"),
     cosmic("cosmic-settings", COSMIC_GUI + COSMIC_INPUT + ("accountsservice", "networkmanager", "pulseaudio",
-                                                            "upower", "polkit", "cosmic-randr"),
-           # Upstream's defaults without avif (AVIF wallpapers), which needs libdav1d.
-           "usr/bin/cosmic-settings", options=("-p", "cosmic-settings", "--no-default-features", "--features",
-                                               "a11y,linux,single-instance,wgpu,systemd")),
+                                                            "upower", "polkit", "cosmic-randr", "dav1d"),
+           "usr/bin/cosmic-settings", options=("-p", "cosmic-settings")),
     cosmic("xdg-desktop-portal-cosmic", COSMIC_GUI + ("libdrm", "glib", "pipewire", "gstreamer",
                                                        "xdg-desktop-portal"),
            "usr/libexec/xdg-desktop-portal-cosmic"),
     cosmic("cosmic-osd", COSMIC_GUI + COSMIC_INPUT + ("pulseaudio", "polkit"), "usr/bin/cosmic-osd"),
-    # Without its one default feature, avif (needs libdav1d): COSMIC's wallpapers are JPEG and PNG.
-    cosmic("cosmic-bg", COSMIC_GUI + ("cosmic-wallpapers",), "usr/bin/cosmic-bg", options=("--no-default-features",),
+    cosmic("cosmic-bg", COSMIC_GUI + ("cosmic-wallpapers", "dav1d"), "usr/bin/cosmic-bg",
            post=cosmic_bg_default_wallpaper),
     cosmic("cosmic-workspaces-epoch", COSMIC_GUI + COSMIC_INPUT, "usr/bin/cosmic-workspaces", install="make"),
     cosmic("cosmic-notifications", COSMIC_GUI, "usr/bin/cosmic-notifications"),
@@ -3149,6 +3164,10 @@ PACKAGES = [
                      "gsettings-desktop-schemas"), kind="custom"),
     # --- COSMIC (System76), epoch 1.12.0: Rust programs on libcosmic/iced and Smithay ---
     Package("libdisplay-info-compat", ("glibc",), kind="custom"),
+    # AVIF wallpapers (cosmic-bg, cosmic-settings) decode through it.
+    Package("dav1d", ("glibc",), kind="custom", pattern="libdav1d.so.*",
+            options=("--buildtype=release", "-Db_ndebug=true", "-Denable_tools=false", "-Denable_tests=false",
+                     "-Denable_examples=false", "-Denable_asm=true")),
     *COSMIC_PACKAGES,
 ]
 

@@ -1828,3 +1828,15 @@ version = "1.60.0"
 url = "https://github.com/casey/just/releases/download/1.60.0/just-1.60.0-x86_64-unknown-linux-musl.tar.gz"
 sha256 = "c8f0c3c43a4ad4061857a491dce23427f2828f24cff2ebb6dd8d8024ba79a131"
 role = "just, the command runner COSMIC's install recipes use (build-time host tool, static musl binary from upstream's release; GitHub-recorded digest)"
+
+[host_tools.nasm]
+version = "3.02"
+url = "https://www.nasm.us/pub/nasm/releasebuilds/3.02/nasm-3.02.tar.xz"
+sha256 = "87336eba53b4acfe917424ab5d500d2b0054d9f5148d35c2273ccf2cfb712f0d"
+role = "nasm, the assembler dav1d's x86 code needs (build-time host tool, built from source; no published checksum: computed on download)"
+
+[gnome.dav1d]
+version = "1.5.5"
+url = "https://downloads.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz"
+sha256 = "ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e"
+role = "AV1 decoder, for AVIF images (cosmic-bg, cosmic-settings)"

@@ -50,7 +50,7 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
 - [x] Get COSMIC DE (System76) working. Epoch 1.12.0 (22 components, `[cosmic]` in `sources.lock.toml`) builds with
   `kind="cosmic"` recipes and boots in QEMU from `assemble_gnome_rootfs.py --desktop cosmic`: cosmic-comp, the panel
   and its applets, dock, wallpaper, Terminal and Settings work.
-  - [ ] AVIF wallpapers (cosmic-bg and cosmic-settings are built without `avif`, which needs libdav1d).
+  - [x] AVIF wallpapers: dav1d 1.5.5 (with its x86 assembly, through a nasm built for the build machine).
   - [x] Smoke tests for every desktop: `make gnome-smoke`, `make budgie-smoke`, `make cosmic-smoke`.
   - [ ] A smaller COSMIC image: the live system unpacks into RAM, and its 2.1 GB need a 6 GB machine (it still
     carries GNOME services COSMIC does not use).

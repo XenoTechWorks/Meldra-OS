@@ -35,8 +35,7 @@ COSMIC epoch 1.12.0 from System76: cosmic-comp (a Smithay compositor) with its p
 settings daemon, portal and apps (Files, Terminal, Text Editor). Each component is cross-built with cargo against
 Meldra's sysroot and installed by its own upstream recipe. cosmic-session runs with logind (elogind) and without
 systemd; `start-cosmic` gives it a session bus and the audio services. It boots in QEMU with its panel, dock,
-wallpaper, Terminal and Settings working. Not yet: AVIF wallpapers (no libdav1d), and Firefox and COSMIC Store,
-which are left out of the dock. The live image unpacks into RAM and needs about 6 GB.
+wallpaper, Terminal and Settings working. AVIF wallpapers decode through dav1d. Not yet: Firefox and COSMIC Store, which are left out of the dock. The live image unpacks into RAM and needs about 6 GB.
 
 Each desktop has a smoke test (`make gnome-smoke`, `make budgie-smoke`, `make cosmic-smoke`): it boots the
 image, waits for the shell, and checks the network, a mouse click and a key press.
