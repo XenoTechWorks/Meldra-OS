@@ -200,7 +200,8 @@ def template(name: str, version: str, url: str, sha256: str, system: str, summar
     if system == "script":
         script = ('script = """\n'
                   "# Build in $BUILD from the source in $SRC, then install into $DESTDIR (prefix /usr).\n"
-                  "# $CC, $CFLAGS, $LDFLAGS and $PKG_CONFIG_LIBDIR already point at Meldra's sysroot.\n"
+                  "# $CC, $CFLAGS, $LDFLAGS and $PKG_CONFIG_LIBDIR already point at Meldra's sysroot; it runs in bash,\n"
+                  "# and $RECIPE is the recipe's folder.\n"
                   'make -C "$SRC" -j"$JOBS"\n'
                   'make -C "$SRC" install DESTDIR="$DESTDIR" PREFIX=/usr\n'
                   '"""\n')

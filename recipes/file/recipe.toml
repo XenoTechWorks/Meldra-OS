@@ -1,0 +1,35 @@
+# Kbuild recipe for file, imported from Arch Linux's file 5.48-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/file). `kbuild build file` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "file"
+version = "5.48"
+summary = "File type identification utility"
+license = "BSD-2-Clause-Darwin"
+homepage = "https://www.darwinsys.com/file/"
+
+[source]
+url = "https://github.com/file/file/archive/FILE5_48.tar.gz"
+sha256 = "76cefc3a662ab0e9f45db941b0a56e71705abad0690da19a5c32379cc6de3488"
+# The checksum taken from this download of the FILE5_48 tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--enable-fsect-man5", "--enable-libseccomp"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "bzip2", "libseccomp", "xz", "zlib", "zstd"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/file"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

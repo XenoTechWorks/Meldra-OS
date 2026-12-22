@@ -1,0 +1,36 @@
+# Kbuild recipe for libidn2, imported from Arch Linux's libidn2 2.3.8-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libidn2). `kbuild build libidn2` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libidn2"
+version = "2.3.8"
+summary = "Free software implementation of IDNA2008, Punycode and TR46"
+license = "GPL2 AND LGPL3"
+homepage = "https://www.gnu.org/software/libidn/#libidn2"
+
+[source]
+url = "https://ftp.gnu.org/gnu/libidn/libidn2-{version}.tar.gz"
+sha256 = "f557911bf6171621e1f72ff35f5b1825bb35b52ed45325dcdee931e5d3c0787a"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--disable-static"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: libunistring (`kbuild import --with-dependencies libidn2` imports them too).
+dependencies = ["glibc"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/idn2"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

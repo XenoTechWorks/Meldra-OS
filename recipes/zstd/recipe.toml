@@ -1,0 +1,35 @@
+# Kbuild recipe for zstd, imported from Arch Linux's zstd 1.6.0-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/zstd). `kbuild build zstd` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "zstd"
+version = "1.6.0"
+summary = "Zstandard - Fast real-time compression algorithm"
+license = "BSD-3-Clause AND GPL-2.0-only"
+homepage = "https://facebook.github.io/zstd/"
+
+[source]
+url = "https://github.com/facebook/zstd/releases/download/v{version}/zstd-{version}.tar.zst"
+sha256 = "2ca30d45c7a61f255e17024373f7fe75b6403b2ade6b21220c1472964d8a466a"
+# The checksum matches the BLAKE2B checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "cmake"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["-DBUILD_SHARED_LIBS=ON", "-DZSTD_ZLIB_SUPPORT=ON", "-DZSTD_LZMA_SUPPORT=ON", "-DZSTD_LZ4_SUPPORT=ON", "-DZSTD_BUILD_CONTRIB=ON", "-DZSTD_BUILD_STATIC=OFF", "-DZSTD_BUILD_SHARED=ON", "-DZSTD_BUILD_TESTS=OFF", "-DZSTD_PROGRAMS_LINK_SHARED=ON"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "gcc-runtime", "zlib", "xz", "lz4"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/pzstd", "usr/bin/unzstd", "usr/bin/zstd", "usr/bin/zstdcat", "usr/bin/zstdgrep", "usr/bin/zstdless"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

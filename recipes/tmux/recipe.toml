@@ -1,0 +1,37 @@
+# Kbuild recipe for tmux, imported from Arch Linux's tmux 3.8_a-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/tmux). `kbuild build tmux` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "tmux"
+version = "3.8_a"
+summary = "Terminal multiplexer"
+license = "BSD"
+homepage = "https://github.com/tmux/tmux/wiki"
+
+[source]
+url = "https://github.com/tmux/tmux/archive/3.8a.tar.gz"
+sha256 = "89f808374732b8459d2adc03256c7020a8130c168c69d4fa22a57ce63442f8ad"
+# The checksum taken from this download of the 3.8a tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--enable-sixel"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Left out (Meldra has no equivalent): systemd-libs.
+# libutempter is left out on purpose: it installs a setgid helper outside Kiln's audited allowlist.
+dependencies = ["glibc", "libevent", "ncurses"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/tmux"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

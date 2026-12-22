@@ -16,19 +16,21 @@ Sealed checks, so a package that would break on Meldra is never written:
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import os
 from pathlib import Path
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 
 from kiln import tui
-from kiln.cli import _digest, build as pack
+from kiln.cli import SETUID_ALLOWLIST, _digest, build as pack
 from kiln.sync import SyncError, fetch
 from kbuild.packages import Local, PackageError, Repository, closure, library_owners, make_sysroot
 from kbuild.recipe import Recipe
@@ -36,7 +38,31 @@ from kbuild.recipe import Recipe
 LOADER = "/lib64/ld-linux-x86-64.so.2"
 TOP_LEVEL = {"usr", "etc", "var", "opt", "lib", "lib64", "bin", "sbin"}
 TOOLS = {"meson": ("meson", "ninja"), "cmake": ("cmake", "ninja"), "autotools": ("make",), "make": ("make",),
-         "script": ("sh",)}
+         "script": ("bash",)}
+
+
+# A build is stopped when the machine's available memory falls below this, before the system starts thrashing
+# (on machines whose only swap is zram, swapping takes memory too, and a full machine freezes).
+LOW_MEMORY = 1536 * 1024 * 1024
+
+
+def available_memory() -> int | None:
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return None
+
+
+def default_jobs() -> int:
+    """Parallel compile jobs: half the processor threads (the rest stay free for the desktop), and no more than
+    one per 2 GiB of available memory (a C++ compile job can take that much)."""
+    threads = os.cpu_count() or 2
+    memory = available_memory()
+    by_memory = memory // (2 << 30) if memory else threads
+    return max(1, min(threads // 2 or 1, by_memory))
 
 
 class BuildError(Exception):
@@ -52,7 +78,7 @@ class Settings:
     logs: Path              # build/kbuild/logs
     output: Path            # where the .kiln goes
     packages: Local | Repository
-    jobs: int = os.cpu_count() or 2
+    jobs: int = field(default_factory=default_jobs)
     keep: bool = False      # keep the work directory after a successful build
 
 
@@ -72,8 +98,24 @@ class Log:
     def run(self, command: list[str], cwd: Path, env: dict[str, str]) -> None:
         self.write(f"\n$ {shlex.join(command)}\n")
         process = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                   stdin=subprocess.DEVNULL, text=True, errors="replace")
+                                   stdin=subprocess.DEVNULL, text=True, errors="replace", start_new_session=True)
         assert process.stdout is not None
+        # The watchdog stops the whole build (every compiler it started) if memory runs low.
+        starved = threading.Event()
+
+        def watch() -> None:
+            while process.poll() is None:
+                memory = available_memory()
+                if memory is not None and memory < LOW_MEMORY:
+                    starved.set()
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    return
+                time.sleep(0.5)
+
+        threading.Thread(target=watch, daemon=True).start()
         last = 0.0
         for line in process.stdout:
             self.stream.write(line)
@@ -86,6 +128,10 @@ class Log:
         self.stream.flush()
         if tui.INTERACTIVE:
             print("\r\033[K", end="", flush=True)
+        if starved.is_set():
+            self.write("\nstopped: the machine was running out of memory\n")
+            raise BuildError("stopped because the machine was running out of memory: build again with fewer "
+                             "jobs (kbuild build -j 2 ...)", self.path)
         if status != 0:
             raise BuildError(f"{command[0]} failed (exit {status})", self.path)
 
@@ -138,25 +184,35 @@ def sysroot_flags(sysroot: Path) -> list[str]:
     """Compiler arguments that keep a build inside the sysroot. --sysroot alone is not enough with a compiler
     built without sysroot support (most distributions' gcc): its own library folder, which is the build
     machine's /usr/lib, is searched before the sysroot's, and its start files (crt1.o, crti.o) come from the
-    build machine too. -B and -L put the sysroot's first."""
+    build machine too. -B and -L put the sysroot's first; -rpath-link lets the linker follow the sysroot's
+    libraries' own dependencies. They are part of $CC itself, so builds that ignore LDFLAGS keep them, and
+    LDFLAGS stays free of paths (some build scripts paste it into sed expressions)."""
     root = sysroot.resolve()
     return [f"--sysroot={root}", f"-B{root}/usr/lib64/", f"-L{root}/usr/lib", f"-L{root}/usr/lib64",
-            f"-L{root}/lib64"]
+            f"-L{root}/lib64", f"-Wl,-rpath-link,{root}/usr/lib", f"-Wl,-rpath-link,{root}/usr/lib64",
+            f"-Wl,-rpath-link,{root}/lib64"]
+
+
+# The build machine's g++ may be newer than Meldra's gcc-runtime, and then its programs need a newer libstdc++
+# than Meldra has. C++ programs carry their own copy of the C++ runtime instead, as Meldra's own packages do.
+STATIC_CXX_RUNTIME = ["-static-libstdc++", "-static-libgcc"]
 
 
 def environment(recipe: Recipe, sysroot: Path, jobs: int) -> dict[str, str]:
     root = str(sysroot.resolve())
-    link = f"-Wl,-rpath-link,{root}/usr/lib -Wl,-rpath-link,{root}/usr/lib64 -Wl,-rpath-link,{root}/lib64"
     flags = " ".join(sysroot_flags(sysroot))
     env = {
         **{key: value for key, value in os.environ.items() if not key.startswith(("PKG_CONFIG", "LD_"))},
-        "CC": f"gcc {flags}", "CXX": f"g++ {flags}",
-        "CFLAGS": "-O2 -pipe", "CXXFLAGS": "-O2 -pipe", "LDFLAGS": link,
+        "CC": f"gcc {flags}", "CXX": f"g++ {flags} {' '.join(STATIC_CXX_RUNTIME)}",
+        "CFLAGS": "-O2 -pipe", "CXXFLAGS": "-O2 -pipe", "LDFLAGS": "",
         "PKG_CONFIG_SYSROOT_DIR": root,
         "PKG_CONFIG_LIBDIR": f"{root}/usr/lib/pkgconfig:{root}/usr/lib64/pkgconfig:{root}/usr/share/pkgconfig",
         "GETTEXTDATADIRS": f"{root}/usr/share/gettext",
         "SYSROOT": root, "JOBS": str(jobs), "MAKEFLAGS": f"-j{jobs}",
         "LC_ALL": "C", "SOURCE_DATE_EPOCH": "1700000000",
+        # Some builds ask git for a version (btop does); stop git from finding the repository the build folder
+        # happens to sit in (a Meldra checkout), which would stamp that repository's commit into the program.
+        "GIT_CEILING_DIRECTORIES": str(sysroot.resolve().parent.parent),
     }
     env.update({key: value.replace("{sysroot}", root) for key, value in recipe.environment.items()})
     return env
@@ -175,7 +231,7 @@ def target_runner(work: Path, sysroot: Path) -> Path:
 def meson_cross(work: Path, sysroot: Path, runner: Path) -> Path:
     root = sysroot.resolve()
     flags = ", ".join(f"'{flag}'" for flag in sysroot_flags(sysroot))
-    links = f"'-Wl,-rpath-link,{root}/usr/lib', '-Wl,-rpath-link,{root}/usr/lib64', '-Wl,-rpath-link,{root}/lib64'"
+    static = ", ".join(f"'{flag}'" for flag in STATIC_CXX_RUNTIME)
     path = work / "cross.ini"
     path.write_text(
         "[binaries]\n"
@@ -183,7 +239,7 @@ def meson_cross(work: Path, sysroot: Path, runner: Path) -> Path:
         "ar = 'ar'\nstrip = 'strip'\npkg-config = 'pkg-config'\n"
         f"exe_wrapper = ['{runner}']\n"
         "[host_machine]\nsystem = 'linux'\ncpu_family = 'x86_64'\ncpu = 'x86_64'\nendian = 'little'\n"
-        f"[built-in options]\nc_link_args = [{links}]\ncpp_link_args = [{links}]\n"
+        f"[built-in options]\ncpp_link_args = [{static}]\n"
         # Same architecture, different glibc: programs built for Meldra must run through its loader.
         "[properties]\nneeds_exe_wrapper = true\n"
         f"sys_root = '{root}'\n"
@@ -213,7 +269,7 @@ def run_build_system(recipe: Recipe, source: Path, work: Path, stage: Path, sysr
         log.run(["meson", "install", "-C", str(build_dir), "--destdir", str(stage)], work, env)
     elif recipe.system == "cmake":
         compile_flags = " ".join(sysroot_flags(sysroot))
-        flags = f"{compile_flags} {env['LDFLAGS']}"
+        flags = f"{compile_flags} {' '.join(STATIC_CXX_RUNTIME)}"
         step("configuring (cmake)")
         log.run(["cmake", "-S", str(source), "-B", str(build_dir), "-G", "Ninja",
                  "-DCMAKE_SYSTEM_NAME=Linux", "-DCMAKE_SYSTEM_PROCESSOR=x86_64",
@@ -225,6 +281,8 @@ def run_build_system(recipe: Recipe, source: Path, work: Path, stage: Path, sysr
                  "-DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER", "-DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY",
                  "-DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY", "-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY",
                  "-DCMAKE_INSTALL_PREFIX=/usr", "-DCMAKE_INSTALL_LIBDIR=lib", "-DCMAKE_BUILD_TYPE=Release",
+                 # Older projects declare cmake_minimum_required below 3.5, which current CMake refuses outright.
+                 "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
                  *options], work, env)
         step("compiling")
         log.run(["cmake", "--build", str(build_dir), "-j", str(jobs)], work, env)
@@ -253,8 +311,9 @@ def run_build_system(recipe: Recipe, source: Path, work: Path, stage: Path, sysr
         step("running the build script")
         script = work / "build.sh"
         script.write_text("set -eu\n" + recipe.script, encoding="utf-8")
-        log.run(["sh", str(script)], build_dir,
-                {**env, "SRC": str(source), "BUILD": str(build_dir), "DESTDIR": str(stage)})
+        log.run(["bash", str(script)], build_dir,
+                {**env, "SRC": str(source), "BUILD": str(build_dir), "DESTDIR": str(stage),
+                 "RECIPE": str(recipe.directory.resolve())})
     if recipe.post_install.strip():
         step("running post-install")
         script = work / "post-install.sh"
@@ -349,6 +408,13 @@ def seal(recipe: Recipe, stage: Path, sysroot: Path, packages: Local | Repositor
     for entry in stage.iterdir():
         if entry.name not in TOP_LEVEL:
             problems.append(f"installed outside the usual places: /{entry.name}")
+    for path in stage.rglob("*"):
+        if path.is_file() and not path.is_symlink() and path.stat().st_mode & 0o6000:
+            relative = f"root/{path.relative_to(stage)}"
+            if (recipe.name, relative) not in SETUID_ALLOWLIST:
+                problems.append(f"/{path.relative_to(stage)} is setuid or setgid, which Kiln allows only for "
+                                "audited helpers (kiln/cli.py SETUID_ALLOWLIST): switch the feature off or remove "
+                                "the bit in post-install")
     if (stage / "usr/local").exists():
         problems.append("installed into /usr/local (Meldra packages use /usr; check the prefix options)")
     owners = library_owners(sysroot)
@@ -379,6 +445,8 @@ def seal(recipe: Recipe, stage: Path, sysroot: Path, packages: Local | Repositor
     for owner, libraries in sorted(missing_dependencies.items()):
         problems.append(f"the programs need {', '.join(sorted(libraries))} from {owner}: "
                         f'add "{owner}" to build.dependencies')
+    for index in (stage / "usr/share/info/dir", stage / "usr/share/info/dir.old"):
+        index.unlink(missing_ok=True)   # the info manuals' index is made on the installed system, never shipped
     for archive in stage.rglob("*.la"):
         archive.unlink()          # libtool archives name build paths and are useless on an installed system
     if problems:

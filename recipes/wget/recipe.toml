@@ -1,0 +1,36 @@
+# Kbuild recipe for wget, imported from Arch Linux's wget 1.25.0-6
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/wget). `kbuild build wget` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "wget"
+version = "1.25.0"
+summary = "Network utility to retrieve files from the web"
+license = "GPL-3.0-or-later"
+homepage = "https://www.gnu.org/software/wget/wget.html"
+
+[source]
+url = "https://ftp.gnu.org/gnu/wget/wget-{version}.tar.gz"
+sha256 = "766e48423e79359ea31e41db9e5c289675947a7fcf2efdcedb726ac9d0da3784"
+# The checksum taken from this download of the release archive (Arch builds from the git tag v1.25.0, so its checksum cannot be compared).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--disable-rpath", "--enable-nls", "--with-ssl=gnutls"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Arch also ships wget-1.25.0.tar.lz (copied to files/; install them in post-install if wanted).
+dependencies = ["glibc", "zlib", "gnutls", "libidn2", "util-linux", "libpsl", "pcre2", "nettle"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/wget"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

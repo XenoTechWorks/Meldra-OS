@@ -1,0 +1,37 @@
+# Kbuild recipe for rsync, imported from Arch Linux's rsync 3.5.2-3
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/rsync). `kbuild build rsync` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "rsync"
+version = "3.5.2"
+summary = "A fast and versatile file copying tool for remote and local files"
+license = "GPL-3.0-or-later"
+homepage = "https://rsync.samba.org/"
+
+[source]
+url = "https://github.com/RsyncProject/rsync/releases/download/v{version}/rsync-{version}.tar.gz"
+sha256 = "a10d591825251e070f74c98df3daad195def4ed81b4a2de16169026aea33f6c8"
+# The checksum taken from this download of the release archive (Arch builds from the git tag v3.5.2, so its checksum cannot be compared).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--enable-ipv6", "--disable-debug", "--with-rrsync", "--with-included-popt=no", "--with-included-zlib=no"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Arch also ships rsyncd.conf (copied to files/; install them in post-install if wanted).
+# libidn2 is not in Arch's list, but rsync's configure requires it unless IDN is switched off.
+dependencies = ["glibc", "acl", "libidn2", "lz4", "openssl", "popt", "xxhash", "zlib", "zstd"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/rrsync", "usr/bin/rsync", "usr/bin/rsync-ssl"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

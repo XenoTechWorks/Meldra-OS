@@ -1,0 +1,35 @@
+# Kbuild recipe for strace, imported from Arch Linux's strace 7.3-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/strace). `kbuild build strace` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "strace"
+version = "7.3"
+summary = "A diagnostic, debugging and instructional userspace tracer"
+license = "LGPL-2.1-or-later"
+homepage = "https://strace.io/"
+
+[source]
+url = "https://github.com/strace/strace/releases/download/v{version}/strace-{version}.tar.xz"
+sha256 = "529634c40910895a9a1f3c5c1e65da2ca9ed72fb158dfc4bcc89efdf05e39b72"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--with-libunwind", "--enable-mpers=check"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "libunwind"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/strace", "usr/bin/strace-log-merge"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

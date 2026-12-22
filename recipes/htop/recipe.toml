@@ -3,7 +3,7 @@
 
 [package]
 name = "htop"
-version = "3.4.1"
+version = "3.5.3"
 # One line about what it is.
 summary = "Interactive process viewer"
 # The licence as an SPDX expression, such as "GPL-2.0-or-later".
@@ -14,8 +14,8 @@ homepage = "https://htop.dev"
 # The release archive. {version} is replaced by package.version, so a new release usually only needs the
 # version and the checksum changed (`kbuild bump htop NEW-VERSION` does both).
 url = "https://github.com/htop-dev/htop/releases/download/{version}/htop-{version}.tar.xz"
-sha256 = "904f7d4580fc11cffc7e0f06895a4789e0c1c054435752c151e812fead9f6220"
-# The checksum matches htop-3.4.1.tar.xz.sha256 published with the release.
+sha256 = "a8b164386494cb85bb255a415a3f5f80afe7a0c4491da5d113b3a0f951087e65"
+# The checksum matches the htop-{version}.tar.xz.sha256 file published with the release.
 
 [build]
 # meson, cmake, autotools, make or script. Every system builds against a sysroot made only of Meldra's own

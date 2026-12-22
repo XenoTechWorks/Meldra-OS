@@ -17,7 +17,37 @@ kbuild/kbuild list                 # every recipe and whether its package is bui
 kbuild/kbuild info htop
 kbuild/kbuild bump htop 3.4.2      # a new release: changes the version and fetches the new checksum
 kbuild/kbuild check                # check every recipe without building
+kbuild/kbuild import tmux          # write a recipe from Arch Linux's packaging (see below)
+kbuild/kbuild outdated             # recipes for which Arch Linux has a newer release
 ```
+
+Kbuild runs as an ordinary user and refuses to run as root: some upstream Makefiles ignore `DESTDIR` and install
+straight into `/usr`, which fails harmlessly for a user. It sizes its parallel jobs by free memory (half the
+processor threads, and at most one job per 2 GiB available), and it stops a build if available memory falls below
+1.5 GiB, so a large build cannot freeze the machine. `-j N` sets the jobs; `-k` goes on after a failure with the
+recipes that do not need the failed one. Recipes for dependencies that are not packages yet are built first.
+
+## Importing from Arch Linux
+
+Arch's binary packages do not run on Meldra as they are. Of ten popular ones tested, one did: the rest need other
+library versions (OpenSSL 4 rather than 3), ncurses built with symbol versions, or libraries Meldra does not ship.
+Arch's packaging does describe everything a recipe needs, so `kbuild import NAME` turns it into a Meldra recipe and
+Kbuild builds it from source against Meldra's libraries.
+
+- Release archives and Arch's patches (from its own repository or elsewhere) are checked against Arch's checksums.
+- When Arch builds from a git tag, Kbuild uses the project's release tarball (GNU, Savannah, GitHub releases) if
+  there is one, otherwise the code host's archive of that tag. Arch's checksum is of the git tree then, so the
+  recipe records the download's checksum and says so.
+- Options are read from the PKGBUILD's `build()`; test suites are switched off, and options for features whose
+  library Meldra lacks (Arch's `--enable-systemd`) are dropped.
+- Dependencies are renamed where Meldra differs (`gcc-libs` is `gcc-runtime`, `util-linux-libs` is `util-linux`);
+  ones Meldra has no equivalent for (systemd) are left out and noted. `--with-dependencies` imports the ones
+  Meldra lacks too, runtime and build-time.
+- A package with a hand-written Makefile keeps Arch's PKGBUILD beside its recipe, and the recipe runs Arch's own
+  `prepare`, `build` and `package` steps with Meldra's compiler settings.
+
+The sealed checks still decide: an import that links against the wrong library, misses a dependency, or installs a
+setuid file outside Kiln's audited allowlist is not packed.
 
 `kbuild new` downloads the archive, records its SHA-256, detects the build system (meson, autotools, cmake or a
 plain Makefile) and writes a recipe with every setting explained. It takes the checksum from that download, so
@@ -77,7 +107,8 @@ Before packing, every build is checked, and a package that fails is never writte
   `add "libcap" to build.dependencies`);
 - no program needs symbol versions that Meldra's copy of a library does not define, the sign of having been
   linked against the build machine's copy;
-- the `expect` files exist, and nothing went to `/usr/local` or outside the usual folders.
+- the `expect` files exist, and nothing went to `/usr/local` or outside the usual folders;
+- no file is setuid or setgid unless Kiln's audited allowlist names it.
 
 Debug information is stripped, libtool `.la` files are removed, files are recorded as owned by root, and Kiln
 replaces the builder's home folder in any file that mentions it. Logs are kept in `build/kbuild/logs`; when a build
@@ -85,5 +116,11 @@ fails, its error lines and the end of the log are shown.
 
 ## Recipes so far
 
-htop, jq, pkgconf and tree. Meldra's own packages are still built by the Python recipes in
-`tools/build_gnome_platform.py`; moving them to Kbuild recipes is on the [roadmap](roadmap.md).
+acl, attr, bc, btop, bzip2, file, htop, jq, libevent, libidn2, libtirpc, libunwind, lsof, nnn, pkgconf, rsync,
+strace, tmux, tree, unzip, wget, which, xxhash, zip and zstd are built. git (with Perl and its modules) is imported
+but not built yet. Meldra's own packages are still built by the Python recipes in `tools/build_gnome_platform.py`;
+moving them to Kbuild recipes is on the [roadmap](roadmap.md).
+
+C++ programs carry their own copy of the C++ runtime (`-static-libstdc++`), because the build machine's g++ can be
+newer than Meldra's gcc-runtime. Upstream builds that ask git for a version cannot see the Meldra checkout the
+build folder sits in.

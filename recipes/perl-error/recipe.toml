@@ -1,0 +1,47 @@
+# Kbuild recipe for perl-error, imported from Arch Linux's perl-error 0.17032-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/perl-error). `kbuild build perl-error` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "perl-error"
+version = "0.17032"
+summary = "Perl/CPAN Error module - Error/exception handling in an OO-ish way"
+license = "Artistic-1.0-Perl AND GPL-1.0-or-later"
+homepage = "https://search.cpan.org/dist/Error/"
+
+[source]
+url = "https://search.cpan.org/CPAN/authors/id/S/SH/SHLOMIF/Error-{version}.tar.gz"
+sha256 = "66674dccea5d1eb58366112ccef2bcc2437b0210615968215c6f4de64c6b5871"
+# The checksum matches the SHA512 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "script"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "perl"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""
+
+script = """
+# Runs the steps of Arch's PKGBUILD (kept beside this recipe), with Meldra's compiler settings
+# ($CC and the flags point at Meldra's sysroot). Edit the PKGBUILD to change how it builds.
+srcdir=$(dirname "$SRC"); pkgdir=$DESTDIR; startdir=$RECIPE; CARCH=x86_64
+for extra in "$RECIPE"/files/*; do [ -e "$extra" ] && cp -n "$extra" "$srcdir"/; done
+set +u
+source "$RECIPE/PKGBUILD"
+[ -e "$srcdir/$pkgname" ] || ln -s "$(basename "$SRC")" "$srcdir/$pkgname"
+for step in prepare build check_skipped package "package_$pkgname"; do
+    if declare -F "$step" >/dev/null; then (cd "$srcdir" && "$step"); fi
+done
+"""

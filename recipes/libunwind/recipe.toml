@@ -1,0 +1,35 @@
+# Kbuild recipe for libunwind, imported from Arch Linux's libunwind 1.8.3-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libunwind). `kbuild build libunwind` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libunwind"
+version = "1.8.3"
+summary = "Determine and manipulate the call-chain of a program"
+license = "MIT"
+homepage = "https://www.nongnu.org/libunwind/"
+
+[source]
+url = "https://github.com/libunwind/libunwind/releases/download/v{version}/libunwind-{version}.tar.gz"
+sha256 = "be30d910e67f58d82e753231f1357f326a1a088acf126b21ff77e60aab19b90b"
+# The checksum matches the BLAKE2B checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Extra options for the build system.
+# --disable-tests: the test programs do not compile with gcc 16's C23 default; the library does.
+options = ["--disable-tests"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "xz", "zlib"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

@@ -1,0 +1,49 @@
+# Kbuild recipe for bzip2, imported from Arch Linux's bzip2 1.0.8-6
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/bzip2). `kbuild build bzip2` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "bzip2"
+version = "1.0.8"
+summary = "A high-quality data compression program"
+license = "BSD"
+homepage = "https://sourceware.org/bzip2/"
+
+[source]
+url = "https://sourceware.org/pub/bzip2/bzip2-{version}.tar.gz"
+sha256 = "ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "script"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Left out (Meldra has no equivalent): sh.
+# Arch also ships bzip2.pc (copied to files/; install them in post-install if wanted).
+dependencies = ["glibc"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/bunzip2", "usr/bin/bzcat", "usr/bin/bzdiff", "usr/bin/bzgrep", "usr/bin/bzip2", "usr/bin/bzip2recover"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""
+
+script = """
+# Runs the steps of Arch's PKGBUILD (kept beside this recipe), with Meldra's compiler settings
+# ($CC and the flags point at Meldra's sysroot). Edit the PKGBUILD to change how it builds.
+srcdir=$(dirname "$SRC"); pkgdir=$DESTDIR; startdir=$RECIPE; CARCH=x86_64
+for extra in "$RECIPE"/files/*; do [ -e "$extra" ] && cp -n "$extra" "$srcdir"/; done
+set +u
+source "$RECIPE/PKGBUILD"
+[ -e "$srcdir/$pkgname" ] || ln -s "$(basename "$SRC")" "$srcdir/$pkgname"
+for step in prepare build check_skipped package "package_$pkgname"; do
+    if declare -F "$step" >/dev/null; then (cd "$srcdir" && "$step"); fi
+done
+"""

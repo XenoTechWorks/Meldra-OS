@@ -1,0 +1,48 @@
+# Kbuild recipe for zip, imported from Arch Linux's zip 3.0-14
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/zip). `kbuild build zip` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "zip"
+version = "3.0"
+summary = "Compressor/archiver for creating and modifying zipfiles"
+license = "LicenseRef-Info-ZIP"
+homepage = "http://www.info-zip.org/Zip.html"
+
+[source]
+url = "https://downloads.sourceforge.net/infozip/zip30.tar.gz"
+sha256 = "f0e8bb1f9b7eb0b01285495a2699df3a4b766784c1765a8f1aeedf63c0806369"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "script"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Arch also ships zip-3.0-currdir.patch, zip-3.0-exec-shield.patch, zip-3.0-format-security.patch, zipnote.patch, buffer_overflow.patch, buffer-overflow-cve-2018-13410.patch, fix-command-injection.patch (copied to files/; install them in post-install if wanted).
+dependencies = ["glibc", "bzip2"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/zip", "usr/bin/zipcloak", "usr/bin/zipnote", "usr/bin/zipsplit"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""
+
+script = """
+# Runs the steps of Arch's PKGBUILD (kept beside this recipe), with Meldra's compiler settings
+# ($CC and the flags point at Meldra's sysroot). Edit the PKGBUILD to change how it builds.
+srcdir=$(dirname "$SRC"); pkgdir=$DESTDIR; startdir=$RECIPE; CARCH=x86_64
+for extra in "$RECIPE"/files/*; do [ -e "$extra" ] && cp -n "$extra" "$srcdir"/; done
+set +u
+source "$RECIPE/PKGBUILD"
+[ -e "$srcdir/$pkgname" ] || ln -s "$(basename "$SRC")" "$srcdir/$pkgname"
+for step in prepare build check_skipped package "package_$pkgname"; do
+    if declare -F "$step" >/dev/null; then (cd "$srcdir" && "$step"); fi
+done
+"""

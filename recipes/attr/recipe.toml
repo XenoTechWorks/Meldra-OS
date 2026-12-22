@@ -1,0 +1,34 @@
+# Kbuild recipe for attr, imported from Arch Linux's attr 2.6.0-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/attr). `kbuild build attr` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "attr"
+version = "2.6.0"
+summary = "Extended attribute support library for ACL support"
+license = "LGPL-2.1-or-later AND GPL-2.0-or-later"
+homepage = "https://savannah.nongnu.org/projects/attr"
+
+[source]
+url = "https://download.savannah.nongnu.org/releases/attr/attr-{version}.tar.xz"
+sha256 = "6c8a2148a7b85043b68492bce43316b0e2e214fc4e628c7ede078e76e216330b"
+# The checksum taken from this download of the release archive (Arch builds from the git tag v2.6.0, so its checksum cannot be compared).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/attr", "usr/bin/getfattr", "usr/bin/setfattr"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

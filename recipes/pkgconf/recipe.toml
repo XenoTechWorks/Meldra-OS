@@ -3,7 +3,7 @@
 
 [package]
 name = "pkgconf"
-version = "2.5.1"
+version = "3.0.11"
 # One line about what it is.
 summary = "Finds compiler and linker flags for libraries (pkg-config)"
 # The licence as an SPDX expression, such as "GPL-2.0-or-later".
@@ -14,7 +14,7 @@ homepage = "http://pkgconf.org"
 # The release archive. {version} is replaced by package.version, so a new release usually only needs the
 # version and the checksum changed (`kbuild bump pkgconf NEW-VERSION` does both).
 url = "https://distfiles.ariadne.space/pkgconf/pkgconf-{version}.tar.xz"
-sha256 = "cd05c9589b9f86ecf044c10a2269822bc9eb001eced2582cfffd658b0a50c243"
+sha256 = "d0cd841bc8e55b9da888106c00dc256d05b7d1d8e5a46f4be4eb4c5125bd2dc4"
 # The checksum taken from the download: upstream publishes no checksum file for this release.
 
 [build]
@@ -24,7 +24,7 @@ system = "meson"
 
 # Extra arguments for the build system: meson -D options, cmake -D options, configure --flags, or make variables.
 # {destdir} stands for the package directory being filled and {sysroot} for the build sysroot.
-options = ["-Dtests=disabled"]
+options = []
 
 # Extra arguments for the install step only (make variables such as MANDIR={destdir}/usr/share/man).
 install-arguments = []

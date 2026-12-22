@@ -1,0 +1,35 @@
+# Kbuild recipe for libtirpc, imported from Arch Linux's libtirpc 1.3.8-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libtirpc). `kbuild build libtirpc` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libtirpc"
+version = "1.3.8"
+summary = "Transport Independent RPC library (SunRPC replacement)"
+license = "BSD-3-Clause AND SISSL"
+homepage = "http://git.linux-nfs.org/?p=steved/libtirpc.git;a=summary"
+
+[source]
+url = "https://downloads.sourceforge.net/sourceforge/libtirpc/libtirpc-{version}.tar.bz2"
+sha256 = "8839959bfcc7a0f4c609d8e4f53f1c67ae33de23775ec35beb39ff15adf11920"
+# The checksum matches the SHA512 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--sysconf=/etc"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "krb5"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

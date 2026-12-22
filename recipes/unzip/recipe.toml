@@ -1,0 +1,48 @@
+# Kbuild recipe for unzip, imported from Arch Linux's unzip 6.0-23
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/unzip). `kbuild build unzip` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "unzip"
+version = "6.0"
+summary = "For extracting and viewing files in .zip archives"
+license = "custom"
+homepage = "http://infozip.sourceforge.net/UnZip.html"
+
+[source]
+url = "https://downloads.sourceforge.net/infozip/unzip60.tar.gz"
+sha256 = "036d96991646d0449ed0aa952e4fbe21b476ce994abc276e49d30e686708bd37"
+# The checksum matches the SHA512 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "script"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Arch also ships unzip-6.0-exec-shield.patch, unzip-6.0-close.patch, unzip-6.0-attribs-overflow.patch, unzip-6.0-symlink.patch, unzip-6.0-format-secure.patch, unzip-6.0-valgrind.patch, unzip-6.0-x-option.patch, unzip-6.0-overflow.patch, unzip-6.0-cve-2014-8139.patch, unzip-6.0-cve-2014-8140.patch, unzip-6.0-cve-2014-8141.patch, unzip-6.0-overflow-long-fsize.patch, unzip-6.0-heap-overflow-infloop.patch, unzip-6.0-alt-iconv-utf8.patch, unzip-6.0-alt-iconv-utf8-print.patch, 0001-Fix-CVE-2016-9844-rhbz-1404283.patch, unzip-6.0-timestamp.patch, unzip-6.0-cve-2018-1000035-heap-based-overflow.patch, unzip-6.0-cve-2018-18384.patch, unzip-6.0-COVSCAN-fix-unterminated-string.patch, unzip-zipbomb-part1.patch, unzip-zipbomb-part2.patch, unzip-zipbomb-part3.patch, unzip-zipbomb-manpage.patch, unzip-zipbomb-part4.patch, unzip-zipbomb-part5.patch, unzip-zipbomb-part6.patch, unzip-zipbomb-part7.patch, unzip-zipbomb-switch.patch, unzip-6.0_CVE-2021-4217.patch, 28-cve-2022-0529-and-cve-2022-0530.patch (copied to files/; install them in post-install if wanted).
+dependencies = ["glibc", "bzip2", "bash"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/funzip", "usr/bin/unzip", "usr/bin/unzipsfx", "usr/bin/zipgrep", "usr/bin/zipinfo"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""
+
+script = """
+# Runs the steps of Arch's PKGBUILD (kept beside this recipe), with Meldra's compiler settings
+# ($CC and the flags point at Meldra's sysroot). Edit the PKGBUILD to change how it builds.
+srcdir=$(dirname "$SRC"); pkgdir=$DESTDIR; startdir=$RECIPE; CARCH=x86_64
+for extra in "$RECIPE"/files/*; do [ -e "$extra" ] && cp -n "$extra" "$srcdir"/; done
+set +u
+source "$RECIPE/PKGBUILD"
+[ -e "$srcdir/$pkgname" ] || ln -s "$(basename "$SRC")" "$srcdir/$pkgname"
+for step in prepare build check_skipped package "package_$pkgname"; do
+    if declare -F "$step" >/dev/null; then (cd "$srcdir" && "$step"); fi
+done
+"""

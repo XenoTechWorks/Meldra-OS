@@ -1,0 +1,34 @@
+# Kbuild recipe for libunistring, imported from Arch Linux's libunistring 1.5-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libunistring). `kbuild build libunistring` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libunistring"
+version = "1.5"
+summary = "Library for manipulating Unicode strings and C strings"
+license = "GPL-2.0-or-later AND LGPL-3.0-or-later"
+homepage = "https://www.gnu.org/software/libunistring/"
+
+[source]
+url = "https://ftp.gnu.org/gnu/libunistring/libunistring-{version}.tar.xz"
+sha256 = "fe89007a8a414ae4790b816b86859e877d3ab135db3c37f06541ff7e85ac344b"
+# The checksum matches the BLAKE2B checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

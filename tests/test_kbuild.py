@@ -123,6 +123,26 @@ class PackageSourceTests(unittest.TestCase):
                 closure(local, ["missing"])
 
 
+class MemoryTests(unittest.TestCase):
+    def test_jobs_follow_memory(self):
+        from unittest import mock
+        with mock.patch.object(builder, "available_memory", return_value=5 << 30), \
+                mock.patch("os.cpu_count", return_value=24):
+            self.assertEqual(builder.default_jobs(), 2)        # 5 GiB free: two jobs, not 24
+        with mock.patch.object(builder, "available_memory", return_value=64 << 30), \
+                mock.patch("os.cpu_count", return_value=24):
+            self.assertEqual(builder.default_jobs(), 12)       # plenty free: half the threads
+
+    def test_build_stops_when_memory_runs_low(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as temporary:
+            log = builder.Log(Path(temporary) / "build.log")
+            with mock.patch.object(builder, "LOW_MEMORY", 1 << 62):      # "always low"
+                with self.assertRaisesRegex(builder.BuildError, "running out of memory"):
+                    log.run(["sleep", "30"], Path(temporary), {"PATH": "/usr/bin:/bin"})
+            log.close()
+
+
 @unittest.skipUnless(shutil.which("gcc") and shutil.which("readelf"), "needs gcc and readelf")
 class SealTests(unittest.TestCase):
     def setUp(self):
@@ -240,3 +260,40 @@ script = 'mkdir -p "$DESTDIR/usr/local/bin" && cp "$SRC/hello" "$DESTDIR/usr/loc
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ArchImportTests(unittest.TestCase):
+    """The parts of `kbuild import` that read Arch's packaging (no network)."""
+
+    def test_srcinfo_sections(self):
+        from kbuild.arch import parse_srcinfo
+        text = ("pkgbase = demo\n\tpkgver = 1.0\n\tdepends = glibc\n\tsource = demo-1.0.tar.gz\n"
+                "\nsha256sums = abc\npkgname = demo\n\tdepends = zlib\n\npkgname = demo-docs\n\tdepends = demo\n")
+        info = parse_srcinfo(text, "demo")
+        self.assertEqual(info["pkgver"], ["1.0"])
+        self.assertEqual(info["depends"], ["zlib"])          # the package's own section wins
+        self.assertEqual(parse_srcinfo(text, "demo-docs")["depends"], ["demo"])
+
+    def test_git_sources_become_archives(self):
+        from kbuild.arch import git_archive
+        self.assertEqual(git_archive("git+https://github.com/tmux/tmux.git#tag=3.8a"),
+                         "https://github.com/tmux/tmux/archive/3.8a.tar.gz")
+        self.assertEqual(git_archive("git+https://gitlab.com/gnuwget/wget.git?signed#tag=v1.25.0"),
+                         "https://gitlab.com/gnuwget/wget/-/archive/v1.25.0/wget-v1.25.0.tar.gz")
+        self.assertIsNone(git_archive("git+https://git.example.org/x.git#branch=main"))
+
+    def test_options_from_pkgbuild(self):
+        from kbuild.arch import options_from_pkgbuild
+        pkgbuild = ('build() {\n  cd "$pkgname-$pkgver"\n  ./configure --prefix=/usr --sysconfdir=/etc \\\n'
+                    '    --enable-sixel --with-x="$x" --disable-static\n  make\n}\n')
+        self.assertEqual(options_from_pkgbuild(pkgbuild), ("autotools", ["--enable-sixel", "--disable-static"]))
+        system, options = options_from_pkgbuild('build() {\n  cmake -B build -S src -DFOO_TESTS=ON -DX=1\n}\n')
+        self.assertEqual((system, options), ("cmake", ["-DFOO_TESTS=OFF", "-DX=1"]))
+
+    def test_names(self):
+        from kbuild.arch import meldra_name
+        self.assertEqual(meldra_name("gcc-libs"), "gcc-runtime")
+        self.assertEqual(meldra_name("util-linux-libs"), "util-linux")
+        self.assertEqual(meldra_name("zlib>=1.3"), "zlib")
+        self.assertIsNone(meldra_name("libncursesw.so"))
+        self.assertIsNone(meldra_name("systemd-libs"))

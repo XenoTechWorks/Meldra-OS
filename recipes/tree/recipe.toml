@@ -3,7 +3,7 @@
 
 [package]
 name = "tree"
-version = "2.2.1"
+version = "2.3.2"
 # One line about what it is.
 summary = "Lists the contents of folders as a tree"
 # The licence as an SPDX expression, such as "GPL-2.0-or-later".
@@ -14,7 +14,7 @@ homepage = "https://oldmanprogrammer.net/source.php?dir=projects/tree"
 # The release archive. {version} is replaced by package.version, so a new release usually only needs the
 # version and the checksum changed (`kbuild bump tree NEW-VERSION` does both).
 url = "https://gitlab.com/OldManProgrammer/unix-tree/-/archive/{version}/unix-tree-{version}.tar.gz"
-sha256 = "70d9c6fc7c5f4cb1f7560b43e2785194594b9b8f6855ab53376f6bd88667ee04"
+sha256 = "513a53cbc42ca1f4ea06af2bab1f5283524a3848266b1d162416f8033afc4985"
 # The checksum taken from the download: upstream publishes no checksum for GitLab archives.
 
 [build]

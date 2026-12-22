@@ -1,0 +1,48 @@
+# Kbuild recipe for perl-mailtools, imported from Arch Linux's perl-mailtools 2.22-3
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/perl-mailtools). `kbuild build perl-mailtools` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "perl-mailtools"
+version = "2.22"
+summary = "Various e-mail related modules"
+license = "GPL AND PerlArtistic"
+homepage = "https://metacpan.org/release/MailTools"
+
+[source]
+url = "https://search.cpan.org/CPAN/authors/id/M/MA/MARKOV/MailTools-{version}.tar.gz"
+sha256 = "3bf68bb212298fa699a52749dddff35583a74f36a92ca89c843b854f29d87c77"
+# The checksum matches the SHA512 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "script"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: perl-timedate (`kbuild import --with-dependencies perl-mailtools` imports them too).
+dependencies = ["glibc"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""
+
+script = """
+# Runs the steps of Arch's PKGBUILD (kept beside this recipe), with Meldra's compiler settings
+# ($CC and the flags point at Meldra's sysroot). Edit the PKGBUILD to change how it builds.
+srcdir=$(dirname "$SRC"); pkgdir=$DESTDIR; startdir=$RECIPE; CARCH=x86_64
+for extra in "$RECIPE"/files/*; do [ -e "$extra" ] && cp -n "$extra" "$srcdir"/; done
+set +u
+source "$RECIPE/PKGBUILD"
+[ -e "$srcdir/$pkgname" ] || ln -s "$(basename "$SRC")" "$srcdir/$pkgname"
+for step in prepare build check_skipped package "package_$pkgname"; do
+    if declare -F "$step" >/dev/null; then (cd "$srcdir" && "$step"); fi
+done
+"""

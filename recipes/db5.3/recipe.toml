@@ -1,0 +1,36 @@
+# Kbuild recipe for db5.3, imported from Arch Linux's db5.3 5.3.28-7
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/db5.3). `kbuild build db5.3` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "db5.3"
+version = "5.3.28"
+summary = "The Berkeley DB embedded database system v5.3"
+license = "Sleepycat"
+homepage = "https://www.oracle.com/technology/software/products/berkeley-db/index.html"
+
+[source]
+url = "https://download.oracle.com/berkeley-db/db-{version}.tar.gz"
+sha256 = "e0a992d740709892e81f9d93f06daf305cf73fb81b545afe72478043172c3628"
+# The checksum matches the BLAKE2B checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--includedir=/usr/include/db5.3", "--enable-compat185", "--enable-shared", "--disable-static", "--enable-cxx", "--enable-dbm", "--enable-stl"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Left out (Meldra has no equivalent): sh.
+dependencies = ["glibc", "gcc-runtime"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

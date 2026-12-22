@@ -3,7 +3,7 @@
 
 [package]
 name = "jq"
-version = "1.8.1"
+version = "1.8.2"
 # One line about what it is.
 summary = "Command-line JSON processor"
 # The licence as an SPDX expression, such as "GPL-2.0-or-later".
@@ -14,7 +14,7 @@ homepage = "https://jqlang.org"
 # The release archive. {version} is replaced by package.version, so a new release usually only needs the
 # version and the checksum changed (`kbuild bump jq NEW-VERSION` does both).
 url = "https://github.com/jqlang/jq/releases/download/jq-{version}/jq-{version}.tar.gz"
-sha256 = "2be64e7129cecb11d5906290eba10af694fb9e3e7f9fc208a311dc33ca837eb0"
+sha256 = "71b8d6e8f5fe81f6c6d0d110e3892251f6ce76ed095abd315e26e6e1193af3af"
 # The checksum matches sha256sum.txt published with the release.
 
 [build]

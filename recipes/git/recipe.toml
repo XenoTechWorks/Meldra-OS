@@ -1,0 +1,37 @@
+# Kbuild recipe for git, imported from Arch Linux's git 2.56.1-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/git). `kbuild build git` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "git"
+version = "2.56.1"
+summary = "the fast distributed version control system"
+license = "GPL-2.0-only"
+homepage = "https://git-scm.com/"
+
+[source]
+url = "https://github.com/git/git/archive/v2.98.0.tar.gz"
+sha256 = "a8e1aa312fd1f1651e48a151b66f9d0679a7ab35834710c6a4199cd021d9ae44"
+# The checksum taken from this download of the tag v2.98.0 archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "meson"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Left out (Meldra has no equivalent): grep, shadow.
+# Not on Meldra yet, so not listed: perl, perl-error, perl-mailtools (`kbuild import --with-dependencies git` imports them too).
+# Arch also ships git-daemon@.service, git-daemon.socket, git-sysusers.conf (copied to files/; install them in post-install if wanted).
+dependencies = ["glibc", "curl", "expat", "openssl", "pcre2", "zlib"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/git", "usr/bin/git-cvsserver", "usr/bin/git-receive-pack", "usr/bin/git-shell", "usr/bin/git-upload-archive", "usr/bin/git-upload-pack"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

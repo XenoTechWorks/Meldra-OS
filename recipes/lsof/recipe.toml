@@ -1,0 +1,35 @@
+# Kbuild recipe for lsof, imported from Arch Linux's lsof 4.99.7-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/lsof). `kbuild build lsof` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "lsof"
+version = "4.99.7"
+summary = "Lists open files for running Unix processes"
+license = "custom"
+homepage = "https://github.com/lsof-org/lsof"
+
+[source]
+url = "https://github.com/lsof-org/lsof/archive/refs/tags/{version}.tar.gz"
+sha256 = "bac1b0acbc50aede42fc97dffaa0b0475e97973e36a6351de5f349c6155afc68"
+# The checksum matches the BLAKE2B checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--enable-security", "--enable-no-sock-security", "--with-libtirpc"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "libtirpc"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/lsof"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

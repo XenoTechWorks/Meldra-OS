@@ -1,0 +1,34 @@
+# Kbuild recipe for nnn, imported from Arch Linux's nnn 5.3-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/nnn). `kbuild build nnn` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "nnn"
+version = "5.3"
+summary = "The fastest terminal file manager ever written."
+license = "BSD-2-Clause"
+homepage = "https://github.com/jarun/nnn"
+
+[source]
+url = "https://github.com/jarun/nnn/releases/download/v{version}/nnn-v{version}.tar.gz"
+sha256 = "c626d57d0aaa5effe04a7e8c24ec9000bc3aca012461b821ecd3c81f5131bb6d"
+# The checksum matches the SHA512 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "make"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "bash", "ncurses", "readline", "sed", "hicolor-icon-theme"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/nnn"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

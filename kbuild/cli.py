@@ -8,6 +8,8 @@
     kbuild bump NAME VERSION    move a recipe to a new release, fetching its new checksum
     kbuild check [NAME...]      check recipes without building
     kbuild build NAME...        build packages (recipes that depend on each other are built in order)
+    kbuild import NAME...       write recipes from Arch Linux's packaging (--with-dependencies: and what they need)
+    kbuild outdated             recipes for which Arch Linux has a newer release
 
 Options for build: --output DIR (default build/packages), --repository (take dependencies from Meldra's signed
 repository even when build/packages exists), --jobs N, --keep (keep the work directory for a look inside).
@@ -224,6 +226,116 @@ def command_bump(paths: Paths, args: argparse.Namespace) -> int:
     return 0
 
 
+def command_import(paths: Paths, args: argparse.Namespace) -> int:
+    from kbuild import arch
+    try:
+        source = paths.package_source()
+    except PackageError as error:
+        tui.error(str(error))
+        return 1
+
+    def available(name: str) -> bool:
+        return source.version(name) is not None or (paths.recipes / name / "recipe.toml").is_file()
+
+    def fetch_to(url: str, path: Path, label: str) -> None:
+        paths.sources.mkdir(parents=True, exist_ok=True)
+        fetch(url, path, label=label)
+
+    queue = list(args.names)
+    done: set[str] = set()
+    written, failed = [], []
+    while queue:
+        name = queue.pop(0)
+        if name in done:
+            continue
+        done.add(name)
+        target = paths.recipes / name / "recipe.toml"
+        if target.exists() and not args.force:
+            tui.note(f"{name}: a recipe exists already ({target}); --force replaces it")
+            continue
+        tui.heading(f"Importing {name} from Arch Linux")
+        try:
+            found = arch.plan(name, available, paths.sources, fetch_to)
+            system = found.system or arch.unpack_and_detect(found.archive)
+            if not found.system and system == "make":
+                # A hand-written Makefile: Arch's own steps know its install command (some ignore DESTDIR).
+                system = "script"
+            if args.with_dependencies and (found.missing or found.missing_build):
+                # They are imported below, so the recipe can list them.
+                found.dependencies += found.missing
+                found.build_dependencies += found.missing_build
+                found.missing, found.missing_build = [], []
+                queue_missing = True
+            else:
+                queue_missing = False
+        except (arch.ImportError_, SyncError, OSError) as error:
+            tui.error(str(error))
+            failed.append(name)
+            continue
+        directory = target.parent
+        if directory.exists() and args.force:
+            for old in (directory / "patches", directory / "files"):
+                if old.is_dir():
+                    for item in old.iterdir():
+                        item.unlink()
+        directory.mkdir(parents=True, exist_ok=True)
+        if system == "script":
+            # Arch's own steps apply its patches, so they go with the other files, and the PKGBUILD beside them.
+            found.extra_files = [*found.patches, *found.extra_files]
+            found.patches = []
+            (directory / "PKGBUILD").write_text(found.package.pkgbuild, encoding="utf-8")
+        for number, (filename, data) in enumerate(found.patches, 1):
+            (directory / "patches").mkdir(exist_ok=True)
+            (directory / "patches" / f"{number:02d}-{filename}").write_bytes(data)
+        for filename, data in found.extra_files:
+            (directory / "files").mkdir(exist_ok=True)
+            (directory / "files" / filename).write_bytes(data)
+        target.write_text(arch.recipe_text(found, system), encoding="utf-8")
+        try:
+            load(target)
+        except RecipeError as error:
+            tui.error(str(error))
+            failed.append(name)
+            continue
+        written.append(name)
+        tui.note(f"version {found.package.version}, {system}, {len(found.patches)} patch(es); checksum {found.trust}")
+        if found.dependencies[1:]:
+            tui.note(f"depends on {', '.join(found.dependencies[1:])}")
+        if found.dropped:
+            tui.note(f"left out (no Meldra equivalent): {', '.join(found.dropped)}")
+        if queue_missing:
+            fresh = [d for d in (*found.dependencies, *found.build_dependencies)
+                     if d not in done and not available(d)]
+            if fresh:
+                tui.note(f"also importing: {', '.join(fresh)}")
+                queue.extend(fresh)
+        if found.missing or found.missing_build:
+            tui.warning(f"{name} needs {', '.join(found.missing + found.missing_build)}, which Meldra does not have: "
+                        f"`kbuild import --with-dependencies {name}` imports them too")
+        print(f" wrote {target}")
+    if written:
+        tui.heading(f"Wrote {len(written)} recipe{'s' if len(written) != 1 else ''}: kbuild build {' '.join(written)}")
+    return 1 if failed else 0
+
+
+def command_outdated(paths: Paths, _: argparse.Namespace) -> int:
+    from kbuild import arch
+    from kbuild.packages import version_key
+    recipes, problems = load_all(paths)
+    newer = 0
+    for recipe in recipes:
+        latest = arch.newest_version(recipe.name)
+        if latest and version_key(latest.replace("_", ".")) > version_key(recipe.version.replace("_", ".")):
+            newer += 1
+            print(f"{tui.paint(recipe.name, tui.BOLD)} {recipe.version} -> {tui.paint(latest, tui.GREEN)}"
+                  f"   kbuild bump {recipe.name} {latest}")
+    if not newer:
+        tui.heading(f"{len(recipes)} recipes are as new as Arch Linux's packages")
+    for problem in problems:
+        tui.error(problem)
+    return 0
+
+
 def command_build(paths: Paths, args: argparse.Namespace) -> int:
     recipes, problems = load_all(paths)
     everything = {recipe.name: recipe for recipe in recipes}
@@ -231,7 +343,6 @@ def command_build(paths: Paths, args: argparse.Namespace) -> int:
     for name in args.names:
         path = find(paths.recipes, name)
         selected.append(everything.get(load(path).name) or load(path))
-    order = build_order(selected, everything)
     tui.heading("Finding dependencies...")
     try:
         source = paths.package_source(args.repository)
@@ -239,11 +350,28 @@ def command_build(paths: Paths, args: argparse.Namespace) -> int:
         tui.error(str(error))
         return 1
     tui.note(source.describe())
-    failed = []
+    # Dependencies that are recipes but not packages yet are built first.
+    pending = list(selected)
+    while pending:
+        recipe = pending.pop()
+        for dependency in (*recipe.dependencies, *recipe.build_dependencies):
+            extra = everything.get(dependency)
+            if extra and extra not in selected and source.version(dependency) is None:
+                tui.note(f"{recipe.name} needs {dependency}, which is not built yet: building it first")
+                selected.append(extra)
+                pending.append(extra)
+    order = build_order(selected, everything)
+    failed: list[str] = []
+    skipped: list[str] = []
     for number, recipe in enumerate(order, 1):
+        blocked = [d for d in (*recipe.dependencies, *recipe.build_dependencies) if d in failed or d in skipped]
+        if blocked:
+            tui.warning(f"skipping {recipe.name}: it needs {', '.join(blocked)}, which did not build")
+            skipped.append(recipe.name)
+            continue
         tui.heading(f"({number}/{len(order)}) Building {recipe.name} {recipe.version}")
         settings = builder.Settings(work=paths.work, sources=paths.sources, logs=paths.logs, output=paths.output,
-                                    packages=source, jobs=args.jobs, keep=args.keep)
+                                    packages=source, jobs=args.jobs or builder.default_jobs(), keep=args.keep)
         try:
             output = builder.build(recipe, settings)
         except (builder.BuildError, KilnPackageError, SyncError) as error:
@@ -255,7 +383,9 @@ def command_build(paths: Paths, args: argparse.Namespace) -> int:
             if log:
                 tui.note(f"full log: {log}")
             failed.append(recipe.name)
-            break      # later recipes may need this one
+            if not args.keep_going:
+                break      # later recipes may need this one
+            continue
         size = output.stat().st_size
         tui.note(f"{tui.paint('built', tui.BOLD, tui.GREEN)} {output}  ({tui.size(size)})")
         # The next recipes see this package (they may depend on it).
@@ -265,13 +395,21 @@ def command_build(paths: Paths, args: argparse.Namespace) -> int:
             source = Layered(Local(paths.output), source.rest)
         else:
             source = Layered(Local(paths.output), source)
+    built = len(order) - len(failed) - len(skipped)
     if failed:
+        tui.heading(f"Built {built} of {len(order)}; failed: {', '.join(failed)}"
+                    + (f"; skipped: {', '.join(skipped)}" if skipped else ""))
         return 1
     tui.heading(f"Built {len(order)} package{'s' if len(order) != 1 else ''} into {paths.output}")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
+    if os.geteuid() == 0:
+        # Some upstream Makefiles ignore DESTDIR and install straight into /usr; as an ordinary user that fails
+        # harmlessly, as root it would overwrite the build machine's own system.
+        tui.error("do not run kbuild as root: builds install into a package folder and need no privileges")
+        return 1
     parser = argparse.ArgumentParser(prog="kbuild", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--recipes", type=Path, help=argparse.SUPPRESS)
@@ -299,9 +437,19 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("names", nargs="+")
     build.add_argument("--repository", action="store_true",
                        help="take dependencies from Meldra's signed repository, not build/packages")
-    build.add_argument("--jobs", "-j", type=int, default=os.cpu_count() or 2)
+    build.add_argument("--jobs", "-j", type=int, default=None,
+                       help="parallel compile jobs (default: half the threads, at most one per 2 GiB free)")
     build.add_argument("--keep", action="store_true", help="keep the work directory")
+    build.add_argument("--keep-going", "-k", action="store_true",
+                       help="after a failure, go on with the recipes that do not need it")
     build.set_defaults(run=command_build)
+    importer = commands.add_parser("import", help="write recipes from Arch Linux's packaging")
+    importer.add_argument("names", nargs="+")
+    importer.add_argument("--with-dependencies", action="store_true",
+                          help="also import dependencies Meldra does not have")
+    importer.add_argument("--force", action="store_true", help="replace existing recipes")
+    importer.set_defaults(run=command_import)
+    commands.add_parser("outdated", help="recipes Arch Linux has newer releases of").set_defaults(run=command_outdated)
     args = parser.parse_args(argv)
     paths = Paths(args.recipes, args.output)
     if args.command is None:
