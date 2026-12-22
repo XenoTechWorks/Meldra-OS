@@ -1,0 +1,45 @@
+# Kbuild recipe for jq. `kbuild build jq` turns it into jq-1.8.1.kiln.
+# Every setting is explained beside it; settings you do not need can stay as they are or be deleted.
+
+[package]
+name = "jq"
+version = "1.8.1"
+# One line about what it is.
+summary = "Command-line JSON processor"
+# The licence as an SPDX expression, such as "GPL-2.0-or-later".
+license = "MIT"
+homepage = "https://jqlang.org"
+
+[source]
+# The release archive. {version} is replaced by package.version, so a new release usually only needs the
+# version and the checksum changed (`kbuild bump jq NEW-VERSION` does both).
+url = "https://github.com/jqlang/jq/releases/download/jq-{version}/jq-{version}.tar.gz"
+sha256 = "2be64e7129cecb11d5906290eba10af694fb9e3e7f9fc208a311dc33ca837eb0"
+# The checksum matches sha256sum.txt published with the release.
+
+[build]
+# meson, cmake, autotools, make or script. Every system builds against a sysroot made only of Meldra's own
+# packages, never the build machine's libraries, and installs into the package with prefix /usr.
+system = "autotools"
+
+# Extra arguments for the build system: meson -D options, cmake -D options, configure --flags, or make variables.
+# {destdir} stands for the package directory being filled and {sysroot} for the build sysroot.
+options = ["--with-oniguruma=builtin", "--disable-docs", "--disable-maintainer-mode", "--disable-static"]
+
+# Extra arguments for the install step only (make variables such as MANDIR={destdir}/usr/share/man).
+install-arguments = []
+
+# Packages needed to run jq; they are also put in the build sysroot. glibc is always there.
+dependencies = ["glibc"]
+
+# Packages needed only while building (headers, code generators' libraries).
+build-dependencies = []
+
+# Extra environment variables for the build. {sysroot} is replaced by the sysroot's path.
+environment = {}
+
+# Files that must be in the finished package; the build fails if one is missing.
+expect = ["usr/bin/jq"]
+
+# Shell commands run after installing, in the package directory $DESTDIR (to add a config file, say).
+post-install = ""

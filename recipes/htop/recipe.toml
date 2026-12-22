@@ -1,0 +1,45 @@
+# Kbuild recipe for htop. `kbuild build htop` turns it into htop-3.4.1.kiln.
+# Every setting is explained beside it; settings you do not need can stay as they are or be deleted.
+
+[package]
+name = "htop"
+version = "3.4.1"
+# One line about what it is.
+summary = "Interactive process viewer"
+# The licence as an SPDX expression, such as "GPL-2.0-or-later".
+license = "GPL-2.0-or-later"
+homepage = "https://htop.dev"
+
+[source]
+# The release archive. {version} is replaced by package.version, so a new release usually only needs the
+# version and the checksum changed (`kbuild bump htop NEW-VERSION` does both).
+url = "https://github.com/htop-dev/htop/releases/download/{version}/htop-{version}.tar.xz"
+sha256 = "904f7d4580fc11cffc7e0f06895a4789e0c1c054435752c151e812fead9f6220"
+# The checksum matches htop-3.4.1.tar.xz.sha256 published with the release.
+
+[build]
+# meson, cmake, autotools, make or script. Every system builds against a sysroot made only of Meldra's own
+# packages, never the build machine's libraries, and installs into the package with prefix /usr.
+system = "autotools"
+
+# Extra arguments for the build system: meson -D options, cmake -D options, configure --flags, or make variables.
+# {destdir} stands for the package directory being filled and {sysroot} for the build sysroot.
+options = ["--enable-unicode", "--disable-sensors", "--disable-hwloc", "--disable-unwind"]
+
+# Extra arguments for the install step only (make variables such as MANDIR={destdir}/usr/share/man).
+install-arguments = []
+
+# Packages needed to run htop; they are also put in the build sysroot. glibc is always there.
+dependencies = ["glibc", "ncurses", "libcap"]
+
+# Packages needed only while building (headers, code generators' libraries).
+build-dependencies = []
+
+# Extra environment variables for the build. {sysroot} is replaced by the sysroot's path.
+environment = {}
+
+# Files that must be in the finished package; the build fails if one is missing.
+expect = ["usr/bin/htop"]
+
+# Shell commands run after installing, in the package directory $DESTDIR (to add a config file, say).
+post-install = ""

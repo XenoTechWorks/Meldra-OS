@@ -104,7 +104,10 @@ Run `make status` to see repository-backed gates rather than subjective percenta
 - [x] Encrypted installs unlock at boot: the installer no longer puts the password file's newline into the disk
   key, the early-boot image finds cryptsetup's libraries, and the unlock prompt is on the screen.
 - [x] Text consoles reach the screen (fbcon), for recovery mode and boot messages.
-- [ ] Kbuild: build packages from TOML recipes (replacing the Python recipes in `tools/build_gnome_platform.py`).
+- [x] Kbuild: build packages from TOML recipes (`kbuild`, `recipes/`, [docs](kbuild.md)), with sealed checks and
+  a recipe browser. First recipes: htop, jq, pkgconf, tree.
+- [ ] Move Meldra's own packages from the Python recipes in `tools/build_gnome_platform.py` to Kbuild recipes.
+- [ ] A compiler package, so Kbuild can run on Meldra itself.
 - [ ] Kiln system states: atomic upgrades and rollback.
 
 ## Known issues

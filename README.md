@@ -47,6 +47,7 @@ breaking Linux compatibility.
 - **A seven-step installer** with encryption, install alongside other systems, and a swap file.
 - **Kiln, a pacman-style package manager**: `sudo kiln -S gnome-text-editor`, `sudo kiln -Syu`, with signed packages, dependencies and progress bars; updates keep the previous kernel bootable ([details](docs/updates.md)).
 - **Mantle, one file for the whole system setup**: `/etc/meldra/system.toml` holds the hostname, time zone, keyboard, boot menu, services and update source; `sudo mantle` edits it in a full-screen menu and `sudo mantle apply` makes it so. Like Nix, but without packages ([details](docs/mantle.md)).
+- **Kbuild, the package build system**: short commented TOML recipes (`recipes/htop/recipe.toml`) become Kiln packages, built against Meldra's own libraries and checked before they are packed; `kbuild new URL` writes a recipe, and a full-screen browser builds them ([details](docs/kbuild.md)).
 - **Recovery mode and boot fallback**: a password-protected repair menu in the boot menu, and the previous kernel starts by itself if a new one fails three times.
 - **Fonts** for Chinese, Japanese and Korean, colour emoji, and each desktop's own interface fonts.
 - **sudo and nano** preinstalled: the first user administers the system with `sudo`, and nano (with syntax highlighting) is the default editor.
@@ -65,7 +66,7 @@ real computer, run `meldra-hwreport` and attach its report to a
 
 ## Learn more
 
-[Building](docs/building.md) · [More screenshots](docs/screenshots/) · [Roadmap](docs/roadmap.md) · [Packages & Kiln](docs/updates.md) · [Mantle](docs/mantle.md) · [Architecture](docs/architecture.md) ·
+[Building](docs/building.md) · [More screenshots](docs/screenshots/) · [Roadmap](docs/roadmap.md) · [Packages & Kiln](docs/updates.md) · [Mantle](docs/mantle.md) · [Kbuild](docs/kbuild.md) · [Architecture](docs/architecture.md) ·
 [Secure Boot](docs/secure-boot.md) · [Hardware testing](docs/hardware-testing.md) ·
 [Security](docs/security.md) · [Licensing](docs/licensing.md)
 
