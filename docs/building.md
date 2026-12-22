@@ -21,6 +21,10 @@ Signing the kernel and GRUB needs the Secure Boot key, which stays on the build 
 (`tools/secureboot.py new-key` makes one for your own builds). Without it the build warns and leaves them
 unsigned; those start only with Secure Boot off. See [secure-boot.md](secure-boot.md).
 
+Packages never name who built them: `kiln build` stores files as owned by root and swaps the builder's home
+directory for a neutral path of the same length, and image assembly stops if a trace is left.
+`tools/repack_packages.py` runs packages built before that through the same clean-up.
+
 ## Tests
 
 ```sh

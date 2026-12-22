@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import io
+import os
 from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 from kiln.cli import PackageError, build, install, list_packages, remove
 
@@ -153,6 +155,32 @@ class PackageManagerTests(unittest.TestCase):
         self.assertIn("built", build(source, package))
         self.assertIn("installed built-hello 2.0", install(package, self.root))
         self.assertEqual((self.root / "usr/share/hello/message").read_text(), "hello\n")
+
+    def test_build_hides_the_builder(self):
+        source = self.work / "source"
+        (source / "root/usr/lib").mkdir(parents=True)
+        (source / "KILN.toml").write_text('[package]\nname="clean"\nversion="1"\n', encoding="utf-8")
+        binary = b"\x7fELF\x00/home/someone/Work/src/main.c\x00assert failed\x00"
+        (source / "root/usr/lib/libclean.so").write_bytes(binary)
+        package = self.work / "clean.kiln"
+        with mock.patch.dict(os.environ, {"KILN_BUILDER_HOME": "/home/someone"}):
+            build(source, package)
+        with tarfile.open(package) as archive:
+            members = archive.getmembers()
+            self.assertTrue(all(m.uid == 0 and m.gid == 0 and m.uname == "root" for m in members))
+            data = archive.extractfile("root/usr/lib/libclean.so").read()
+        self.assertEqual(len(data), len(binary))
+        self.assertNotIn(b"someone", data)
+        self.assertIn(b"/build/meldra/Work/src/main.c", data)
+
+    def test_build_refuses_to_edit_signed_files(self):
+        source = self.work / "source"
+        (source / "root/usr/lib/modules").mkdir(parents=True)
+        (source / "KILN.toml").write_text('[package]\nname="mods"\nversion="1"\n', encoding="utf-8")
+        (source / "root/usr/lib/modules/x.ko").write_bytes(b"/home/someone/linux/x.c")
+        with mock.patch.dict(os.environ, {"KILN_BUILDER_HOME": "/home/someone"}):
+            with self.assertRaisesRegex(PackageError, "signed"):
+                build(source, self.work / "mods.kiln")
 
     def test_dependencies_are_enforced_for_install_and_remove(self):
         def make_package(name: str, dependencies: list[str]) -> Path:

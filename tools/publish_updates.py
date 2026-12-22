@@ -115,18 +115,25 @@ def build_repository(args: argparse.Namespace) -> int:
 
 def upload(args: argparse.Namespace) -> int:
     index = json.loads((args.output / "index.json").read_text(encoding="utf-8"))
-    existing = subprocess.run(["gh", "release", "view", args.release, "--json", "assets", "--jq", ".assets[].name"],
-                              capture_output=True, text=True)
-    if existing.returncode != 0:
+    exists = subprocess.run(["gh", "release", "view", args.release], capture_output=True, text=True)
+    if exists.returncode != 0:
         subprocess.run(["gh", "release", "create", args.release, "--title", "Meldra updates",
                         "--notes", "Signed package repository read by meldra-update. Not an installable release.",
                         "--prerelease"], check=True)
-        present = set()
-    else:
-        present = set(existing.stdout.split())
+    # name -> sha256 of what the release holds now; a package rebuilt under the same version is replaced.
+    release_id = subprocess.run(["gh", "api", f"repos/{{owner}}/{{repo}}/releases/tags/{args.release}", "--jq", ".id"],
+                                capture_output=True, text=True, check=True).stdout.strip()
+    listing = subprocess.run(["gh", "api", "--paginate", f"repos/{{owner}}/{{repo}}/releases/{release_id}/assets?per_page=100",
+                              "--jq", '.[] | .name + " " + (.digest // "")'],
+                             capture_output=True, text=True, check=True)
+    present = {}
+    for line in listing.stdout.splitlines():
+        name, _, digest_value = line.partition(" ")
+        present[name] = digest_value.removeprefix("sha256:")
     for entry in index["packages"].values():
-        if entry["file"] not in present:
-            subprocess.run(["gh", "release", "upload", args.release, str(args.output / entry["file"])], check=True)
+        if present.get(entry["file"]) != entry["sha256"]:
+            subprocess.run(["gh", "release", "upload", args.release, "--clobber", str(args.output / entry["file"])],
+                           check=True)
     subprocess.run(["gh", "release", "upload", args.release, "--clobber", str(args.output / "index.json.sig"),
                     str(args.output / "index.json")], check=True)
     print(f"uploaded index {index['serial']} to release {args.release}")

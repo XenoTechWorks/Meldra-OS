@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -40,8 +41,33 @@ def _digest(path: Path) -> str:
     return result.hexdigest()
 
 
+# Packages are built in someone's home directory, and compilers bake source paths into binaries (__FILE__,
+# assertion messages, debug paths). Kiln replaces that directory with a neutral one of exactly the same length, so
+# offsets and string lengths in binaries stay valid and no package names the person who built it.
+NEUTRAL_PREFIXES = (b"/usr/src/build/", b"/usr/src/meldra/", b"/build/meldra/", b"/usr/src/", b"/build/")
+SIGNED_SUFFIXES = (".ko", ".efi", ".EFI")
+
+
+def neutral_prefix(home: bytes) -> bytes:
+    """A path of the same length as home (which ends in "/"), naming no one."""
+    for prefix in NEUTRAL_PREFIXES:
+        if len(prefix) == len(home):
+            return prefix
+    if len(home) < len(b"/build/"):
+        raise PackageError(f"home directory {home!r} is too short to replace")
+    return b"/build" + b"/" * (len(home) - len(b"/build"))
+
+
+def builder_home() -> bytes | None:
+    home = os.environ.get("KILN_BUILDER_HOME") or os.path.expanduser("~")
+    if not home or home == "/":
+        return None
+    return home.rstrip("/").encode() + b"/"
+
+
 def build(source: Path, output: Path | None = None) -> str:
-    """Build a .kiln archive from KILN.toml and a root/ payload."""
+    """Build a .kiln archive from KILN.toml and a root/ payload. Files are recorded as owned by root, and the
+    builder's home directory is replaced in file contents (see neutral_prefix)."""
     manifest_path = source / "KILN.toml"
     payload = source / "root"
     if not manifest_path.is_file() or not payload.is_dir():
@@ -59,15 +85,26 @@ def build(source: Path, output: Path | None = None) -> str:
         # install time before Kiln records a privileged helper in the archive.
         if (name, info.name) in SETUID_ALLOWLIST:
             info.mode |= 0o4000
+        info.uid = info.gid = 0           # system files belong to root, not to whoever built them
+        info.uname = info.gname = "root"
         return info
+    home = builder_home()
     with tarfile.open(output, "w:gz", format=tarfile.PAX_FORMAT) as archive:
-        archive.add(manifest_path, arcname="KILN.toml", recursive=False)
+        archive.add(manifest_path, arcname="KILN.toml", recursive=False, filter=preserve_audited_privilege)
         for path in sorted(payload.rglob("*")):
             # Installs refuse hard links, so never write any: forgetting the inodes seen so far makes tarfile
             # store every hard-linked file as a full copy (build systems such as e2fsprogs' create them).
             archive.inodes = {}
-            archive.add(path, arcname=str(Path("root") / path.relative_to(payload)), recursive=False,
-                        filter=preserve_audited_privilege)
+            arcname = str(Path("root") / path.relative_to(payload))
+            if home and path.is_file() and not path.is_symlink():
+                data = path.read_bytes()
+                if home in data:
+                    if path.name.endswith(SIGNED_SUFFIXES):
+                        raise PackageError(f"{arcname} is signed but contains the build directory {home.decode()}")
+                    info = preserve_audited_privilege(archive.gettarinfo(path, arcname))
+                    archive.addfile(info, io.BytesIO(data.replace(home, neutral_prefix(home))))
+                    continue
+            archive.add(path, arcname=arcname, recursive=False, filter=preserve_audited_privilege)
     return f"built {output} ({_digest(output)})"
 
 

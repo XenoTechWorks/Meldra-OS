@@ -37,7 +37,8 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
   - [ ] Publish the first index (`tools/publish_updates.py upload`), a graphical updater, and automatic checks.
 - [x] A full step-by-step installer (keyboard, time zone, erase or alongside, encryption, swap, account, summary).
   - [ ] Update `tools/install_gui_smoke.py` for the new installer window.
-- [ ] Fonts for Chinese, Japanese and Korean (Firefox shows boxes for them).
+- [x] Fonts: Noto Sans CJK (Chinese, Japanese, Korean), Noto Color Emoji, and each desktop's own interface
+  fonts (Adwaita Sans/Mono, Open Sans, Noto Sans Mono), with the font cache built into the image.
 - [x] Secure Boot: shim (Microsoft-signed) → signed GRUB 2.14 → signed kernel → signed modules, on the ISO and on
   installed systems (`docs/secure-boot.md`). Checked in QEMU with Microsoft's keys.
   - [ ] Signed unified kernel images, so the initramfs and kernel command line are covered too.
@@ -45,8 +46,9 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
   SOF audio, Intel VMD, NVIDIA GSP firmware and NVK, `meldra-hwreport` and `docs/hardware-testing.md`.
   - [ ] Test on physical machines: Intel and AMD laptops, an NVIDIA desktop.
   - [ ] Intel IPU6/IPU7 cameras, fingerprint readers.
-- [ ] Keep build-machine paths out of packages (`-ffile-prefix-map`, Rust `--remap-path-prefix`): 76 files in the
-  COSMIC image still carry them. GRUB and the kernel are already clean.
+- [x] No package names the person or computer that built it: `kiln build` records files as owned by root and
+  replaces the builder's home directory with a neutral path of the same length; the kernel says
+  `meldra@meldra-build`; image assembly fails if a trace remains.
 
 ### M1 — Accessibility, website, login, boot output
 
@@ -91,7 +93,4 @@ Run `make status` to see repository-backed gates rather than subjective percenta
 ## Known issues
 
 - GNOME's screen lock is off: it needs GNOME's own login manager, which Meldra doesn't use.
-- Console prints "GnuTLS not enabled" when it opens (VTE is built without GnuTLS).
-- Chinese, Japanese and Korean text shows as boxes.
-- Some packages still contain build-machine paths.
 - Nothing has been tested on a physical computer yet.

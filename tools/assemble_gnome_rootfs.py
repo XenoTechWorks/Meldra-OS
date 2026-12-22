@@ -31,6 +31,8 @@ from tools.assemble_rootfs import dependency_order, package_manifest, write_base
 ROOTS = (
     "hearth", "busybox", "kiln", "eudev", "dbus", "elogind", "linux-pam", "meldra-session",
     "gnome-shell", "gnome-backgrounds", "gnome-classic-favorites", "dejavu-fonts", "xkeyboard-config", "tzdata",
+    # Adwaita Sans/Mono (GNOME's and Budgie's interface fonts), Chinese/Japanese/Korean, and colour emoji.
+    "adwaita-fonts", "noto-cjk-fonts", "noto-emoji-fonts",
     "gsettings-desktop-schemas", "gcc-runtime", "glycin", "gi-typelibs", "accountsservice", "gdm", "dconf",
     "librsvg", "upower", "geoclue", "geocode-glib", "libgweather", "ibus", "gnome-settings-daemon",
     "bubblewrap", "adwaita-icon-theme", "hicolor-icon-theme", "foot", "rtkit", "meldra-desktop-apps",
@@ -76,6 +78,7 @@ COSMIC_ONLY = (
     "cosmic-bg", "cosmic-workspaces-epoch", "cosmic-notifications", "cosmic-icons", "cosmic-idle", "cosmic-randr",
     "cosmic-screenshot", "cosmic-wallpapers", "cosmic-files", "cosmic-term", "cosmic-edit", "xwayland",
     "gnome-backgrounds",   # the default wallpaper, Glass Chip (cosmic-bg's config names it)
+    "open-sans-fonts", "noto-sans-mono-fonts",   # COSMIC's interface and monospace fonts
 )
 GNOME_APPS = ("gnome-console", "gnome-text-editor", "nautilus")
 DESKTOP_ROOTS = {
@@ -200,6 +203,20 @@ def run_target(root: Path, program: str, *arguments: str) -> None:
     loader = root / "lib64/ld-linux-x86-64.so.2"
     library_path = f"{root}/lib64:{root}/usr/lib64:{root}/usr/lib"
     subprocess.run([str(loader), "--library-path", library_path, str(root / program.lstrip("/")), *arguments], check=True)
+
+
+def builder_traces(root: Path) -> list[str]:
+    """Files that still name the person or computer that built the image (home directory, host name)."""
+    import socket
+    needles = [os.path.expanduser("~").rstrip("/").encode() + b"/", socket.gethostname().encode()]
+    needles = [n for n in needles if len(n) >= 6 and n not in (b"/root/", b"localhost")]
+    found = []
+    for path in root.rglob("*"):
+        if path.is_file() and not path.is_symlink() and path.stat().st_size:
+            data = path.read_bytes()
+            if any(needle in data for needle in needles):
+                found.append(str(path.relative_to(root)))
+    return found
 
 
 def main() -> int:
@@ -372,6 +389,9 @@ def main() -> int:
     # The MIME database: what file types exist (thumbnailers, Files and "Open With" are chosen by type).
     if (root / "usr/bin/update-mime-database").is_file():
         run_target(root, "/usr/bin/update-mime-database", str(root / "usr/share/mime"))
+    # The font cache, so apps don't each scan every font (the CJK collection alone is 32 MB) when they start.
+    if (root / "usr/bin/fc-cache").is_file():
+        run_target(root, "/usr/bin/fc-cache", f"--sysroot={root}", "--system-only", "--force")
     query = root / "usr/bin/gdk-pixbuf-query-loaders"
     cache = root / "usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"
     if query.is_file():
@@ -392,6 +412,10 @@ def main() -> int:
         subprocess.run([str(ldconfig), "-r", str(root)], check=True)
 
     size = sum(path.stat().st_size for path in root.rglob("*") if path.is_file() and not path.is_symlink())
+    traces = builder_traces(root)
+    if traces:
+        raise SystemExit(f"{len(traces)} files name the build machine or its user, e.g. {traces[:5]}; "
+                         "run tools/repack_packages.py, or rebuild the package")
     print(f"assembled {args.desktop} root at {root}: {len(archives)} packages, {size / 1e6:.0f} MB")
     return 0
 

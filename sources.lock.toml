@@ -1919,3 +1919,45 @@ role = "Mesa's code generators (templating), build-time only"
 [host_tools.cbindgen]
 version = "0.29.4"
 role = "cbindgen for Mesa's NVK (C headers for its Rust image layout library); cargo install --locked, build-time only"
+
+# Fonts each desktop asks for, plus Chinese/Japanese/Korean and emoji coverage. Built by font_build in
+# tools/build_gnome_platform.py: each download is pinned, and `install` maps archive members (or "." for a plain
+# file) to paths under the package root.
+
+[gnome.adwaita_fonts]
+version = "50.0"
+role = "Adwaita Sans and Mono: GNOME's and Budgie's interface and terminal fonts"
+downloads = [
+  { url = "https://download.gnome.org/sources/adwaita-fonts/50/adwaita-fonts-50.0.tar.xz", sha256 = "4c927fbfeec1c503801ba510c2c94e0054c82c522cf7ba0d3be5d4d41fcf5c86", install = { "adwaita-fonts-50.0/sans/AdwaitaSans-Regular.ttf" = "usr/share/fonts/adwaita-sans/AdwaitaSans-Regular.ttf", "adwaita-fonts-50.0/sans/AdwaitaSans-Italic.ttf" = "usr/share/fonts/adwaita-sans/AdwaitaSans-Italic.ttf", "adwaita-fonts-50.0/mono/AdwaitaMono-Regular.ttf" = "usr/share/fonts/adwaita-mono/AdwaitaMono-Regular.ttf", "adwaita-fonts-50.0/mono/AdwaitaMono-Bold.ttf" = "usr/share/fonts/adwaita-mono/AdwaitaMono-Bold.ttf", "adwaita-fonts-50.0/mono/AdwaitaMono-Italic.ttf" = "usr/share/fonts/adwaita-mono/AdwaitaMono-Italic.ttf", "adwaita-fonts-50.0/mono/AdwaitaMono-BoldItalic.ttf" = "usr/share/fonts/adwaita-mono/AdwaitaMono-BoldItalic.ttf", "adwaita-fonts-50.0/LICENSE" = "usr/share/licenses/adwaita-fonts/LICENSE" } },
+]
+
+[gnome.open_sans_fonts]
+version = "2026.8b0a1d0"
+role = "Open Sans (variable): COSMIC's interface font, from google/fonts at a pinned commit"
+downloads = [
+  { url = "https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/opensans/OpenSans%5Bwdth%2Cwght%5D.ttf", file = "opensans-8b0a1d0f5983-OpenSanswdthwght.ttf", sha256 = "36643644f318a812aab2d2ed3bb98f8cf0872527f835fe9398d95fe6b9adb878", install = { "." = "usr/share/fonts/open-sans/OpenSans[wdth,wght].ttf" } },
+  { url = "https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/opensans/OpenSans-Italic%5Bwdth%2Cwght%5D.ttf", file = "opensans-8b0a1d0f5983-OpenSans-Italicwdthwght.ttf", sha256 = "fe269381e992f32e135801740998544d6235061e37c93ec067ad2be3edd5b17b", install = { "." = "usr/share/fonts/open-sans/OpenSans-Italic[wdth,wght].ttf" } },
+  { url = "https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/opensans/OFL.txt", file = "opensans-8b0a1d0f5983-OFL.txt", sha256 = "fbbbcfef55318de350562559b671360de6d597112ecc5c73881b05092db89602", install = { "." = "usr/share/licenses/open-sans-fonts/OFL.txt" } },
+]
+
+[gnome.noto_sans_mono_fonts]
+version = "2.015"
+role = "Noto Sans Mono (variable): COSMIC's monospace font"
+downloads = [
+  { url = "https://github.com/notofonts/latin-greek-cyrillic/releases/download/NotoSansMono-v2.015/NotoSansMono-v2.015.zip", sha256 = "0ae8a469e7a4bcd2be9c340c3327c8caeb8455bc28d708a70ec3a7a824b8d455", install = { "NotoSansMono/unhinted/variable-ttf/NotoSansMono[wdth,wght].ttf" = "usr/share/fonts/noto/NotoSansMono[wdth,wght].ttf", "OFL.txt" = "usr/share/licenses/noto-sans-mono-fonts/OFL.txt" } },
+]
+
+[gnome.noto_cjk_fonts]
+version = "2.004"
+role = "Noto Sans CJK (variable collection): Chinese (simplified, traditional, Hong Kong), Japanese and Korean"
+downloads = [
+  { url = "https://github.com/notofonts/noto-cjk/releases/download/Sans2.004/01_NotoSansCJK-OTF-VF.zip", file = "noto-cjk-sans-2.004-otf-vf.zip", sha256 = "d5e33aebad9f8a0c0896a4a29199ef85ca966134db164426c74e83e6f13c43cd", install = { "Variable/OTC/NotoSansCJK-VF.otf.ttc" = "usr/share/fonts/noto-cjk/NotoSansCJK-VF.otf.ttc", "LICENSE" = "usr/share/licenses/noto-cjk-fonts/LICENSE" } },
+]
+
+[gnome.noto_emoji_fonts]
+version = "2.051"
+role = "Noto Color Emoji (Unicode 17)"
+downloads = [
+  { url = "https://raw.githubusercontent.com/googlefonts/noto-emoji/v2.051/fonts/NotoColorEmoji.ttf", file = "NotoColorEmoji-2.051.ttf", sha256 = "72a635cb3d2f3524c51620cdde406b217204e8a6a06c6a096ff8ed4b5fd6e27b", install = { "." = "usr/share/fonts/noto/NotoColorEmoji.ttf" } },
+  { url = "https://raw.githubusercontent.com/googlefonts/noto-emoji/v2.051/fonts/LICENSE", file = "noto-emoji-2.051-LICENSE", sha256 = "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2", install = { "." = "usr/share/licenses/noto-emoji-fonts/LICENSE" } },
+]

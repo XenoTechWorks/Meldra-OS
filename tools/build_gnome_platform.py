@@ -30,6 +30,22 @@ from kiln.cli import build
 from tools.build_graphics_packages import manifest, python_wheel, require_glibc_elf, source
 import tools.build_desktop_libraries as desktop
 
+# Built inside a Flatpak sandbox (an editor's terminal), build-machine tools are reached with flatpak-spawn --host;
+# built directly on the machine, they are run as they are.
+IN_FLATPAK = Path("/.flatpak-info").exists()
+
+
+def host_tool(name: str) -> str:
+    """The command a wrapper script runs for a build-machine tool. An absolute path outside Flatpak, because the
+    wrapper has the same name and comes first on PATH."""
+    if IN_FLATPAK:
+        return f"flatpak-spawn --host {name}"
+    found = shutil.which(name, path=os.pathsep.join(d for d in os.environ.get("PATH", "").split(os.pathsep)
+                                                     if "/build/" not in d and "/tmp/" not in d))
+    if not found:
+        raise RuntimeError(f"the build machine needs {name}")
+    return found
+
 
 OWNED = {"meldra-session": "0.1.0", "meldra-backgrounds": "0.1.0", "meldra-desktop-apps": "0.1.0", "meldra-installer": "0.1.0", "meldra-update": "0.1.0", "meldra-boot": "0.1.0", "meldra-hwreport": "0.1.0", "meldra-greeter": "0.1.0", "meldra-crypt-initramfs": "0.1.0",
          "gi-typelibs": "1.86.0"}   # built from this repository, so there is no upstream pin
@@ -186,6 +202,12 @@ def introspection_cross_file(original):
                             f"g-ir-scanner = '{gi}/bin/g-ir-scanner'\n"
                             f"g-ir-compiler = '{gi}/bin/g-ir-compiler'\n"
                             f"g-ir-generate = '{gi}/bin/g-ir-generate'\n", 1)
+        # The target glib's .pc names /usr/bin/glib-mkenums and friends; meson prefers these entries to it.
+        scripts = HOST_GLIB_SCRIPTS.resolve() / "bin"
+        if not IN_FLATPAK and (scripts / "gdbus-codegen").is_file():
+            text = text.replace("[binaries]\n", "[binaries]\n" + "".join(
+                f"{tool} = ['{sys.executable}', '{scripts / tool}']\n"
+                for tool in ("glib-mkenums", "glib-genmarshal", "gdbus-codegen")), 1)
         # The host .pc requires the host's glib; meson only reads its variables here.
         shim = work / "gi-pc"
         shim.mkdir(exist_ok=True)
@@ -193,8 +215,9 @@ def introspection_cross_file(original):
                  if not line.startswith(("Requires", "Libs", "Cflags"))]
         (shim / "gobject-introspection-1.0.pc").write_text("\n".join(lines) + "\nLibs:\nCflags:\n")
         # Some projects ask pkg-config for vapigen (the host's Vala, run through host-programs) for its version.
-        vala = subprocess.run(["flatpak-spawn", "--host", "pkg-config", "--modversion", "vapigen"],
-                              capture_output=True, text=True)
+        host_env = {k: v for k, v in os.environ.items() if not k.startswith("PKG_CONFIG")}
+        vala = subprocess.run([*(["flatpak-spawn", "--host"] if IN_FLATPAK else []), "pkg-config", "--modversion",
+                               "vapigen"], capture_output=True, text=True, env=host_env)
         if vala.returncode == 0:
             (shim / "vapigen.pc").write_text(f"Name: vapigen\nDescription: host Vala\nVersion: {vala.stdout.strip()}\n"
                                              "Libs:\nCflags:\n")
@@ -1281,6 +1304,81 @@ def sof_firmware_build(pkg: Package, lock: dict, cache: Path, work: Path, output
     count = compress_firmware(firmware)
     print(f"sof-firmware: {count} files")
     build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
+
+
+def pinned_file(entry: dict, cache: Path) -> Path:
+    """Download entry["url"] into the cache once (as entry["file"] if given) and check its pinned SHA-256."""
+    import hashlib
+    import urllib.request
+    cache.mkdir(parents=True, exist_ok=True)
+    path = cache / entry.get("file", Path(entry["url"]).name)
+    if not path.is_file():
+        partial = path.with_name(path.name + ".part")
+        with urllib.request.urlopen(entry["url"], timeout=120) as response, partial.open("wb") as out:
+            shutil.copyfileobj(response, out)
+        partial.replace(path)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
+        raise RuntimeError(f"{path} does not match its pinned checksum")
+    return path
+
+
+def font_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path,
+               extra: dict[str, str] | None = None) -> None:
+    """A font package: the files each pinned download's `install` table names (archive members, or "." for a
+    plain file), copied to their paths under the package root."""
+    import zipfile
+    stage = work / pkg.name / "package/root"
+    stage.mkdir(parents=True)
+    for download in lock["downloads"]:
+        archive = pinned_file(download, cache)
+        for member, destination in download["install"].items():
+            target = stage / destination
+            if Path(destination).is_absolute() or ".." in Path(destination).parts:
+                raise RuntimeError(f"{pkg.name}: unsafe install path {destination}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if member == ".":
+                data = archive.read_bytes()
+            elif zipfile.is_zipfile(archive):
+                with zipfile.ZipFile(archive) as bundle:
+                    data = bundle.read(member)
+            else:
+                with tarfile.open(archive) as bundle:
+                    data = bundle.extractfile(member).read()
+            target.write_bytes(data)
+            target.chmod(0o644)
+    for destination, text in (extra or {}).items():
+        target = stage / destination
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    fonts = [f for f in stage.rglob("*") if f.suffix in (".ttf", ".otf", ".ttc")]
+    if not fonts:
+        raise RuntimeError(f"{pkg.name}: no font files")
+    print(f"{pkg.name}: {', '.join(f.name for f in fonts)}")
+    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
+
+
+# One collection covers Chinese, Japanese and Korean, but each language writes some characters differently; every
+# face in it claims all of them, so fontconfig needs telling which face is right for which language.
+CJK_FACES = {"zh-cn": "SC", "zh-sg": "SC", "zh-tw": "TC", "zh-hk": "HK", "zh-mo": "HK", "ja": "JP", "ko": "KR"}
+CJK_FONTCONFIG = ('<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">\n<fontconfig>\n'
+                  + "".join(f'  <match target="pattern">\n    <test name="lang" compare="contains"><string>{lang}</string>'
+                            f'</test>\n    <test name="family"><string>sans-serif</string></test>\n'
+                            f'    <edit name="family" mode="prepend"><string>Noto Sans CJK {face}</string></edit>\n'
+                            f'  </match>\n' for lang, face in CJK_FACES.items())
+                  + "</fontconfig>\n")
+
+
+def noto_cjk_fonts_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    conf = "70-meldra-noto-cjk.conf"
+    font_build(pkg, lock, cache, work, output, {f"usr/share/fontconfig/conf.avail/{conf}": CJK_FONTCONFIG})
+    # Enabled like fontconfig's own: a link in /etc/fonts/conf.d. Kiln packages only regular files and links.
+    stage = work / pkg.name / "package/root"
+    (stage / "etc/fonts/conf.d").mkdir(parents=True)
+    (stage / "etc/fonts/conf.d" / conf).symlink_to(f"../../../usr/share/fontconfig/conf.avail/{conf}")
+    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
+
+
+adwaita_fonts_build = open_sans_fonts_build = noto_sans_mono_fonts_build = noto_emoji_fonts_build = font_build
 
 
 def newc_archive(files: dict[str, bytes]) -> bytes:
@@ -2860,6 +2958,11 @@ PACKAGES = [
     Package("linux-firmware", (), kind="custom"),
     Package("sof-firmware", (), kind="custom"),
     Package("microcode", (), kind="custom"),
+    Package("adwaita-fonts", (), kind="custom"),
+    Package("open-sans-fonts", (), kind="custom"),
+    Package("noto-sans-mono-fonts", (), kind="custom"),
+    Package("noto-cjk-fonts", (), kind="custom"),
+    Package("noto-emoji-fonts", (), kind="custom"),
     Package("meldra-boot", (), kind="custom"),
     Package("meldra-hwreport", ("python",), kind="custom"),
     Package("wireless-regdb", (), kind="custom"),
@@ -3133,9 +3236,11 @@ PACKAGES = [
             options=("-Dvapi=false", "-Dbuild-testsuite=false", "-Dsysprof=false", "-Ddocumentation=false",
                      "-Dintrospection=enabled"),
             pattern="libgtksourceview-5.so.0*"),
-    Package("vte", ("glibc", "glib", "gtk", "pango", "cairo", "fribidi", "icu", "pcre2", "lz4", "gcc-runtime"),
+    # GnuTLS encrypts the scrollback VTE spills to disk; without it Console warns at every start.
+    Package("vte", ("glibc", "glib", "gtk", "pango", "cairo", "fribidi", "icu", "pcre2", "lz4", "gcc-runtime",
+                    "gnutls"),
             introspect=True,
-            options=("-Dgtk3=false", "-Dgtk4=true", "-Dgnutls=false", "-D_systemd=false", "-Dvapi=false",
+            options=("-Dgtk3=false", "-Dgtk4=true", "-Dgnutls=true", "-D_systemd=false", "-Dvapi=false",
                      "-Dgir=true", "-Ddocs=false", "-Dicu=true", "-Dglade=false"),
             pattern="libvte-2.91-gtk4.so.0*"),
     Package("libspelling", ("glibc", "glib", "gtk", "gtksourceview"), introspect=True,
@@ -3827,8 +3932,8 @@ def build_host_blueprint(lock: dict, cache: Path, work: Path) -> None:
     wrapper = wrapper_dir / "blueprint-compiler"
     wrapper.write_text(
         "#!/bin/sh\n"
-        f'exec flatpak-spawn --host env PYTHONPATH="{site_packages}" python3 '
-        f'"{prefix}/bin/blueprint-compiler" "$@"\n'
+        f'exec {host_tool("env")} PYTHONPATH="{site_packages}" '
+        f'{"python3" if IN_FLATPAK else sys.executable} "{prefix}/bin/blueprint-compiler" "$@"\n'
     )
     wrapper.chmod(0o755)
     os.environ["PATH"] = f"{wrapper_dir}{os.pathsep}{os.environ['PATH']}"
@@ -3884,7 +3989,7 @@ def host_python_wrapper(work: Path) -> None:
     wrapper.write_text(
         "#!/bin/sh\n"
         'case "$1" in\n'
-        '  *gen_locations_variant.py) exec flatpak-spawn --host python3 "$@" ;;\n'
+        f'  *gen_locations_variant.py) exec {host_tool("python3") if IN_FLATPAK else sys.executable} "$@" ;;\n'
         "esac\n"
         f'exec {sys.executable} "$@"\n')
     wrapper.chmod(0o755)
@@ -3901,9 +4006,9 @@ def build_host_blueprint(lock: dict, cache: Path, work: Path) -> None:
     tools = work / "host-blueprint-bin"
     tools.mkdir()
     wrapper = tools / "blueprint-compiler"
-    wrapper.write_text('#!/bin/sh\n'
-                       'exec flatpak-spawn --host --env=GI_TYPELIB_PATH="$GI_TYPELIB_PATH" '
-                       f'python3 "{root}/blueprint-compiler.py" "$@"\n')
+    launcher = ('flatpak-spawn --host --env=GI_TYPELIB_PATH="$GI_TYPELIB_PATH" python3' if IN_FLATPAK
+                else sys.executable)
+    wrapper.write_text(f'#!/bin/sh\nexec {launcher} "{root}/blueprint-compiler.py" "$@"\n')
     wrapper.chmod(0o755)
     os.environ["PATH"] = f"{tools}{os.pathsep}{os.environ['PATH']}"
 
@@ -3920,7 +4025,7 @@ def host_program_wrappers(work: Path, names: tuple[str, ...]) -> None:
         extra = ('${GI_GIR_PATH:+--girdir="$GI_GIR_PATH"} ${MELDRA_VAPIDIR:+--vapidir="$MELDRA_VAPIDIR"} '
                  if name in ("vapigen", "valac") else "")
         # After the project's own arguments: its --vapidir (bundled .vapi files) must win over the sysroot's.
-        wrapper.write_text(f'#!/bin/sh\nexec flatpak-spawn --host {name} "$@" {extra}\n')
+        wrapper.write_text(f'#!/bin/sh\nexec {host_tool(name)} "$@" {extra}\n')
         wrapper.chmod(0o755)
     os.environ["PATH"] = f"{directory}{os.pathsep}{os.environ['PATH']}"
     # Meson writes its probe files to the temp directory; the sandbox's /tmp is invisible to the host, so
@@ -3950,6 +4055,7 @@ def source_tool_path(pkg: Package, cache: Path, work: Path) -> None:
 
 
 def meson_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    host_glib_scripts(output)
     if "intltool" in pkg.host_programs:
         host_intltool(cache, work)
     if pkg.source_tools:
@@ -3988,6 +4094,29 @@ def meson_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path)
         _meson_build_inner(pkg, lock, cache, work, output)
     finally:
         desktop.source = original_source
+
+
+HOST_GLIB_SCRIPTS = Path("build/host-tools/glib-scripts")
+
+
+def host_glib_scripts(output: Path) -> None:
+    """glib-mkenums, glib-genmarshal and gdbus-codegen for the build machine. They are Python scripts, so the
+    copies in Meldra's own glib package run anywhere; many distributions ship them only in a -devel package."""
+    prefix = HOST_GLIB_SCRIPTS.resolve()
+    if not (prefix / "bin/gdbus-codegen").is_file():
+        packages = sorted(output.glob("glib-2*.kiln"))
+        if not packages:
+            return
+        with tarfile.open(packages[-1]) as archive:
+            for member in archive:
+                name = member.name.removeprefix("root/usr/")
+                if member.isfile() and (name in ("bin/glib-mkenums", "bin/glib-genmarshal", "bin/gdbus-codegen")
+                                        or name.startswith("share/glib-2.0/codegen/")):
+                    target = prefix / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(archive.extractfile(member).read())
+                    target.chmod(0o755 if name.startswith("bin/") else 0o644)
+    os.environ["PATH"] = f"{os.environ['PATH']}{os.pathsep}{prefix / 'bin'}"   # after the host's own, if any
 
 
 def fetch_wraps(top: Path, names: tuple[str, ...], cache: Path) -> None:

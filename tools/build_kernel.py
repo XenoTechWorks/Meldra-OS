@@ -146,6 +146,10 @@ def main() -> int:
     if host_tools.is_dir():
         environment["PATH"] = f"{host_tools}:{environment['PATH']}"
     os.environ.update({"PATH": environment["PATH"]})
+    # The kernel records who built it, and where (`uname -v`, /proc/version, the boot log). Say Meldra instead of
+    # the builder's user and computer names, and keep source paths out of its strings.
+    os.environ.update({"KBUILD_BUILD_USER": "meldra", "KBUILD_BUILD_HOST": "meldra-build"})
+    os.environ["KCFLAGS"] = f"{os.environ.get('KCFLAGS', '')} -ffile-prefix-map={source.resolve()}=linux".strip()
     run(["make", f"O={output}", "x86_64_defconfig"], cwd=source)
     merge = source / "scripts/kconfig/merge_config.sh"
     # The SBAT section shim checks needs an absolute path, so it goes in a fragment made here.
