@@ -660,7 +660,7 @@ def checked_build(package: Path, archive: Path):
         if not pkexec.is_file():
             raise RuntimeError("polkit: pkexec was not installed")
         pkexec.chmod(0o4755)
-    if archive.name.startswith("dbus-"):
+    if re.match(r"dbus-[0-9]", archive.name):   # the daemon, not dbus-python or dbus-glib
         helper = root / "usr/libexec/dbus-daemon-launch-helper"
         if not helper.is_file():
             raise RuntimeError("dbus: service activation helper was not installed")
@@ -1713,6 +1713,12 @@ def pyatspi_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Pat
                        f"usr/lib/python{PYTHON_ABI}/site-packages/pyatspi/__init__.py")
 
 
+def dbus_python_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """dbus-python: the `dbus` module Budgie's labwc-bridge imports (a C extension over libdbus and GLib)."""
+    python_meson_build(pkg, lock, cache, work, output,
+                       f"usr/lib/python{PYTHON_ABI}/site-packages/dbus/mainloop/glib.py")
+
+
 def dasbus_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
     """dasbus: pure Python, installed from its (hash-pinned, py3-none-any) wheel."""
     wheel_build(pkg, lock, cache, work, output, "dasbus/__init__.py")
@@ -2408,6 +2414,10 @@ PACKAGES = [
             options=("-Dsd-bus-provider=libelogind", "-Dsystemd=disabled", "-Dman-pages=disabled"),
             pattern="usr/libexec/xdg-desktop-portal-wlr"),
     Package("psutil", ("glibc", "python"), kind="custom"),
+    # labwc-bridge imports dbus.mainloop.glib: without it the bridge exits and labwc gets no Budgie settings.
+    Package("dbus-python", ("glibc", "python", "dbus", "glib"), kind="custom",
+            # Release without assertions: assert() in Python's headers records their build-machine paths.
+            options=("-Dtests=disabled", "-Ddoc=disabled", "--buildtype=release", "-Db_ndebug=true")),
     # --- Drivers, firmware, Wi-Fi, audio ---
     Package("linux-firmware", (), kind="custom"),
     Package("wireless-regdb", (), kind="custom"),

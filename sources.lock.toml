@@ -1656,3 +1656,9 @@ url = "https://github.com/KhronosGroup/SPIRV-LLVM-Translator/archive/refs/tags/v
 sha256 = "895bca0285fd4118800912a54527c0ae0d0c6e62591e807c3c96c6b342c4c5e2"
 file = "SPIRV-LLVM-Translator-22.1.8.tar.gz"
 role = "LLVMSPIRVLib, matching LLVM 22.1, for Mesa's CLC (Intel iris and ANV)"
+
+[gnome.dbus_python]
+version = "1.5.1"
+url = "https://files.pythonhosted.org/packages/f3/cc/23f24bc7cbfec3a0ab508b7e11bc98837d77a91445d5f666a8545353a147/dbus_python-1.5.1.tar.gz"
+sha256 = "57423cf87d09b7d084f420b55b737fe654c33339b06df77945620d97795c6ac4"
+role = "Python D-Bus bindings, for Budgie's labwc-bridge"

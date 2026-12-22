@@ -55,7 +55,8 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
 
 ### M5 — Budgie
 
-- [ ] Get Budgie Desktop working alongside GNOME (it reuses much of the GNOME stack).
+- [x] Get Budgie Desktop working alongside GNOME (it reuses much of the GNOME stack). Budgie 10.10 on labwc boots
+  in QEMU to its panel; the menu, popovers and apps work, and labwc-bridge runs (with dbus-python).
 
 ### Images
 
