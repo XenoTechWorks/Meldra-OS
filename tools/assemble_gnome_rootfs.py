@@ -60,11 +60,22 @@ BUDGIE_ONLY = (
 # budgie-control-center replaces GNOME Settings (and brings its own Tecla).
 GNOME_ONLY = ("gnome-shell", "gnome-backgrounds", "gnome-classic-favorites", "gdm", "xdg-desktop-portal-gnome",
               "gnome-control-center")
+# COSMIC (cosmic-comp, a Smithay compositor) with its own shell, settings, portal and apps (Files, Terminal, Text
+# Editor), which replace GNOME's; the drivers, base services and screen reader stay the same.
+COSMIC_ONLY = (
+    "cosmic-session", "cosmic-comp", "cosmic-panel", "cosmic-applets", "cosmic-app-library", "cosmic-launcher",
+    "pop-launcher", "cosmic-settings", "cosmic-settings-daemon", "xdg-desktop-portal-cosmic", "cosmic-osd",
+    "cosmic-bg", "cosmic-workspaces-epoch", "cosmic-notifications", "cosmic-icons", "cosmic-idle", "cosmic-randr",
+    "cosmic-screenshot", "cosmic-wallpapers", "cosmic-files", "cosmic-term", "cosmic-edit", "xwayland",
+)
+GNOME_APPS = ("gnome-console", "gnome-text-editor", "nautilus")
 DESKTOP_ROOTS = {
     "gnome": ROOTS,
     "budgie": tuple(name for name in ROOTS if name not in GNOME_ONLY) + BUDGIE_ONLY,
+    "cosmic": tuple(name for name in ROOTS if name not in GNOME_ONLY + GNOME_APPS) + COSMIC_ONLY,
 }
-SESSION_COMMAND = {"gnome": "/usr/libexec/meldra/start-gnome", "budgie": "/usr/libexec/meldra/start-budgie"}
+SESSION_COMMAND = {"gnome": "/usr/libexec/meldra/start-gnome", "budgie": "/usr/libexec/meldra/start-budgie",
+                   "cosmic": "/usr/libexec/meldra/start-cosmic"}
 
 PASSWD = (
     "root:x:0:0:root:/root:/bin/sh\n"

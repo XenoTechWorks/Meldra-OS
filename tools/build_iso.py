@@ -22,7 +22,7 @@ menuentry 'Meldra OS {title} preview' {{
     initrd /boot/meldra-gnome-initramfs.cpio.gz
 }}
 """
-TITLES = {"gnome": "GNOME", "budgie": "Budgie"}
+TITLES = {"gnome": "GNOME", "budgie": "Budgie", "cosmic": "COSMIC"}
 
 
 def build_bios_iso(tree: Path, output: Path, label: str) -> None:

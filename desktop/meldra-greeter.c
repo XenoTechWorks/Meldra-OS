@@ -19,7 +19,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-/* Each Meldra image runs one desktop and names it in /etc/meldra/desktop ("gnome" or "budgie"). */
+/* Each Meldra image runs one desktop and names it in /etc/meldra/desktop ("gnome", "budgie" or "cosmic"). */
 typedef struct {
     const char *name, *command, *session_desktop, *current_desktop;
 } Session;
@@ -28,6 +28,7 @@ static const Session SESSIONS[] = {
     {"gnome", "/usr/libexec/meldra/start-gnome", "XDG_SESSION_DESKTOP=gnome", "XDG_CURRENT_DESKTOP=GNOME"},
     {"budgie", "/usr/libexec/meldra/start-budgie", "XDG_SESSION_DESKTOP=budgie",
      "XDG_CURRENT_DESKTOP=Budgie:GNOME"},
+    {"cosmic", "/usr/libexec/meldra/start-cosmic", "XDG_SESSION_DESKTOP=COSMIC", "XDG_CURRENT_DESKTOP=COSMIC"},
 };
 
 static const Session *image_session(void) {

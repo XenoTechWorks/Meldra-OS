@@ -1657,8 +1657,174 @@ sha256 = "895bca0285fd4118800912a54527c0ae0d0c6e62591e807c3c96c6b342c4c5e2"
 file = "SPIRV-LLVM-Translator-22.1.8.tar.gz"
 role = "LLVMSPIRVLib, matching LLVM 22.1, for Mesa's CLC (Intel iris and ANV)"
 
+[cosmic.cosmic_session]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-session/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "b193591595716052a77c8b3620c31bc447725394ce4a78ebcd43ca630a51006e"
+file = "cosmic-session-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_comp]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-comp/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "09a9521fdb3622e68063031ae9738a93db5193f52b238fdf7274090682b5d695"
+file = "cosmic-comp-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_panel]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-panel/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "31af1d7001e7b412cb5df70305da499547ebcd7f0d2d52906f9d9b790a72afc7"
+file = "cosmic-panel-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_applets]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-applets/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "4aeceb0da95c1a08fc4e84d5433e4d7899d07082e95faa7f2e8b32f46b025012"
+file = "cosmic-applets-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_app_library]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-app-library/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "effa9de263dd882ca02b5748a9ec852f53cf2ea34ae4bc97755b2a1fe85d57fc"
+file = "cosmic-app-library-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_launcher]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-launcher/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "11f437c5c30181efa6289e9acbfad344fbd844d3803a6ec8bc13a42f7e32e74f"
+file = "cosmic-launcher-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.pop_launcher]
+version = "1.12.0"
+url = "https://github.com/pop-os/launcher/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "2d3a8d31b374db5661062623bc86d64ea9b09d28aff65f8f4cd71f44dd74c941"
+file = "pop-launcher-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_settings]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-settings/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "801712c5394369d91a3386a3ff9473c5c96f5ac5a6a9eefaa79ac39fa11a9d65"
+file = "cosmic-settings-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_settings_daemon]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-settings-daemon/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "78307226db5e1c99e638cc2be104380ecfc6c27cf1fdaf325f92f3ea8e65dce7"
+file = "cosmic-settings-daemon-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.xdg_desktop_portal_cosmic]
+version = "1.12.0"
+url = "https://github.com/pop-os/xdg-desktop-portal-cosmic/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "0d858c7e4402217b22c766df0d0df347015d5dbf0d6e1f5ad36e619db64cc5dd"
+file = "xdg-desktop-portal-cosmic-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_osd]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-osd/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "d4285833dad6bd7ce273b79a92c6af6d3920a6607a3f6e17dc51d7ca8ecadd52"
+file = "cosmic-osd-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_bg]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-bg/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "bd4e423c95671e2c8aaa26ad41d74146272dc6e5d73b6b520e1d98c6e1ff36f6"
+file = "cosmic-bg-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_workspaces_epoch]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-workspaces-epoch/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "853db058e4285ea85ca39d82a72a31d90fcc72de663ac1154db851b9cb2ccb19"
+file = "cosmic-workspaces-epoch-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_notifications]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-notifications/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "67d8d569a147bdc6e5e62056fdb075e63f27a1c091e16157bf05a63691ce84be"
+file = "cosmic-notifications-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_icons]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-icons/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "0017b6eecac789496e59f9a4786f2d332ee1f040ba4a71a9116e4be0879f23c4"
+file = "cosmic-icons-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_idle]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-idle/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "894a3934d37f0041d33756af8fae73f0abad40b9174d40b2af13ead7ab916b64"
+file = "cosmic-idle-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_randr]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-randr/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "ad235437a6e8813a581d4163a8461655208b2c47ff808a01241aa957f051f016"
+file = "cosmic-randr-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_screenshot]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-screenshot/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "096f72fd4c361e778d5e22118485883c84e1fe42af435ced4bfdc25f5ea2b7eb"
+file = "cosmic-screenshot-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_files]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-files/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "14c8d674d4f2b4f15eb3f02b92cd45144feb02bd370ea168f9259fb4e3a137a7"
+file = "cosmic-files-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_term]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-term/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "7c06ccf7231056c3445d16fa6d3b5c4f9de59c1a06225dc2989b1065527ccae4"
+file = "cosmic-term-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_edit]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-edit/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "73a2dc3b63440a1ff326632b970236dadab59eefa79522a5d332d659e1d4900d"
+file = "cosmic-edit-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
+[cosmic.cosmic_wallpapers]
+version = "1.12.0"
+url = "https://github.com/pop-os/cosmic-wallpapers/archive/refs/tags/epoch-1.12.0.tar.gz"
+sha256 = "3d871f1561ed9e1f2239c770a3aefb1c5399eaf2afcb6a7faf756c2f8cf3ea69"
+file = "cosmic-wallpapers-epoch-1.12.0.tar.gz"
+role = "COSMIC desktop (epoch 1.12.0); crates are verified by Cargo.lock"
+
 [gnome.dbus_python]
 version = "1.5.1"
 url = "https://files.pythonhosted.org/packages/f3/cc/23f24bc7cbfec3a0ab508b7e11bc98837d77a91445d5f666a8545353a147/dbus_python-1.5.1.tar.gz"
 sha256 = "57423cf87d09b7d084f420b55b737fe654c33339b06df77945620d97795c6ac4"
 role = "Python D-Bus bindings, for Budgie's labwc-bridge"
+
+[gnome.libdisplay_info_compat]
+version = "0.3.0"
+url = "https://gitlab.freedesktop.org/emersion/libdisplay-info/-/releases/0.3.0/downloads/libdisplay-info-0.3.0.tar.xz"
+sha256 = "6ae77cd937f9cf7d1321d35c116062c4911e8447010a6a713ac4286f7a9d5987"
+role = "libdisplay-info 0.3 beside 0.4: cosmic-comp's Smithay requires < 0.4 (runtime library only in /usr/lib)"
+
+[host_tools.just]
+version = "1.60.0"
+url = "https://github.com/casey/just/releases/download/1.60.0/just-1.60.0-x86_64-unknown-linux-musl.tar.gz"
+sha256 = "c8f0c3c43a4ad4061857a491dce23427f2828f24cff2ebb6dd8d8024ba79a131"
+role = "just, the command runner COSMIC's install recipes use (build-time host tool, static musl binary from upstream's release; GitHub-recorded digest)"

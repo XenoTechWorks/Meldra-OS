@@ -45,7 +45,10 @@ def pin(lock_data: dict, name: str) -> dict:
         return {"version": OWNED[name]}
     name = {"libltdl": "libtool", "libglycin": "glycin"}.get(name, name)   # libltdl is built from the libtool tarball
     key = name.replace("-", "_")
-    return lock_data["gnome"][key] if key in lock_data["gnome"] else lock_data["desktop"][key]
+    for section in ("gnome", "cosmic"):
+        if key in lock_data.get(section, {}):
+            return lock_data[section][key]
+    return lock_data["desktop"][key]
 
 
 class Package:
@@ -804,7 +807,8 @@ def session_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Pat
     shutil.copy2("init/pam.d/meldra-session", stage / "etc/pam.d/meldra-session")
     (stage / "usr/libexec/meldra").mkdir(parents=True)
     # One starter pair per desktop (each ISO's greetd config names its own).
-    for script in ("start-gnome", "gnome-session-inner", "start-budgie", "budgie-session-inner"):
+    for script in ("start-gnome", "gnome-session-inner", "start-budgie", "budgie-session-inner",
+                   "start-cosmic", "cosmic-session-inner"):
         target = stage / "usr/libexec/meldra" / script
         shutil.copy2(f"init/{script}.sh", target)
         target.chmod(0o755)
@@ -1776,6 +1780,93 @@ def speech_dispatcher_post(stage: Path, upstream: Path, build_dir: Path) -> None
     text = re.sub(r'^#?\s*AudioOutputMethod\s+.*$', 'AudioOutputMethod "pulse"', text, count=1, flags=re.M)
     config.write_text(text)
 
+
+
+def cosmic_bg_default_wallpaper(stage: Path) -> None:
+    """cosmic-bg's default config names system76-cosmic-dark.png, which the cosmic-wallpapers release does not ship
+    (without it the desktop is plain grey). Point the default at one of COSMIC's own wallpapers instead."""
+    wanted = "/usr/share/backgrounds/cosmic/orion_nebula_nasa_heic0601a.jpg"
+    configs = [path for path in (stage / "usr/share/cosmic").rglob("*")
+               if path.is_file() and b"system76-cosmic-dark.png" in path.read_bytes()]
+    if not configs:
+        raise RuntimeError("cosmic-bg: default wallpaper setting not found")
+    for path in configs:
+        path.write_text(re.sub(r'"/usr/share/backgrounds/cosmic/system76-cosmic-[a-z]+\.png"', f'"{wanted}"',
+                               path.read_text(encoding="utf-8")), encoding="utf-8")
+
+
+def cosmic_dock_favorites(stage: Path) -> None:
+    """The dock's default favourites include Firefox and COSMIC Store, which Meldra does not ship (they show as
+    grey placeholder icons that open nothing): keep only the apps that are installed."""
+    favorites = stage / "usr/share/cosmic/com.system76.CosmicAppList/v1/favorites"
+    text = favorites.read_text(encoding="utf-8")
+    for app in ("firefox", "com.system76.CosmicStore"):
+        if f'"{app}",' not in text:
+            raise RuntimeError(f"cosmic-applets: {app} not in the default dock favourites any more")
+        text = re.sub(rf'\n\s*"{re.escape(app)}",', "", text)
+    favorites.write_text(text, encoding="utf-8")
+
+
+# Libraries every COSMIC program on libcosmic needs at run time: Wayland and xkbcommon for windows and keys,
+# Mesa and the Vulkan loader for wgpu (rendering falls back to the CPU without a GPU), fontconfig for fonts.
+COSMIC_GUI = ("glibc", "gcc-runtime", "wayland", "libxkbcommon", "mesa", "vulkan-loader", "fontconfig", "freetype",
+              "expat", "dbus")
+COSMIC_INPUT = ("libinput", "eudev", "libdrm")
+
+
+def cosmic(name, deps, pattern, options=(), post=None, **env):
+    return Package(name, deps, kind="cosmic", options=options, pattern=pattern, post=post, env=env)
+
+
+COSMIC_PACKAGES = (
+    # In build order: each after the COSMIC packages it depends on.
+    # The compositor: KMS/DRM through libseat (elogind), input through libinput, Xwayland for X11 apps.
+    cosmic("cosmic-comp", COSMIC_GUI + COSMIC_INPUT + ("seatd", "elogind", "libdisplay-info-compat", "pixman",
+                                                        "xwayland"),
+           "usr/bin/cosmic-comp", pkgconfig="usr/lib/libdisplay-info-0.3/pkgconfig"),
+    cosmic("cosmic-randr", ("glibc", "gcc-runtime", "wayland"), "usr/bin/cosmic-randr"),
+    cosmic("cosmic-icons", (), "usr/share/icons/Cosmic/index.theme", cargo="no"),
+    cosmic("cosmic-wallpapers", (), "usr/share/backgrounds/cosmic", cargo="no", install="make"),
+    cosmic("cosmic-applets", COSMIC_GUI + COSMIC_INPUT + ("pulseaudio", "networkmanager", "bluez", "upower"),
+           "usr/bin/cosmic-applets", post=cosmic_dock_favorites),
+    cosmic("cosmic-panel", COSMIC_GUI + ("libdrm", "cosmic-applets"), "usr/bin/cosmic-panel"),
+    # Its cosmic_toplevel plugin lists open windows over Wayland.
+    cosmic("pop-launcher", ("glibc", "gcc-runtime", "dbus", "wayland", "libxkbcommon"), "usr/bin/pop-launcher",
+           options=("-p", "pop-launcher-bin")),
+    cosmic("cosmic-launcher", COSMIC_GUI + ("pop-launcher",), "usr/bin/cosmic-launcher",
+           rustflags="--cfg tokio_unstable"),
+    cosmic("cosmic-app-library", COSMIC_GUI, "usr/bin/cosmic-app-library"),
+    cosmic("cosmic-settings-daemon", COSMIC_GUI + COSMIC_INPUT + ("pipewire", "geoclue", "upower"),
+           "usr/bin/cosmic-settings-daemon"),
+    cosmic("cosmic-settings", COSMIC_GUI + COSMIC_INPUT + ("accountsservice", "networkmanager", "pulseaudio",
+                                                            "upower", "polkit", "cosmic-randr"),
+           # Upstream's defaults without avif (AVIF wallpapers), which needs libdav1d.
+           "usr/bin/cosmic-settings", options=("-p", "cosmic-settings", "--no-default-features", "--features",
+                                               "a11y,linux,single-instance,wgpu,systemd")),
+    cosmic("xdg-desktop-portal-cosmic", COSMIC_GUI + ("libdrm", "glib", "pipewire", "gstreamer",
+                                                       "xdg-desktop-portal"),
+           "usr/libexec/xdg-desktop-portal-cosmic"),
+    cosmic("cosmic-osd", COSMIC_GUI + COSMIC_INPUT + ("pulseaudio", "polkit"), "usr/bin/cosmic-osd"),
+    # Without its one default feature, avif (needs libdav1d): COSMIC's wallpapers are JPEG and PNG.
+    cosmic("cosmic-bg", COSMIC_GUI + ("cosmic-wallpapers",), "usr/bin/cosmic-bg", options=("--no-default-features",),
+           post=cosmic_bg_default_wallpaper),
+    cosmic("cosmic-workspaces-epoch", COSMIC_GUI + COSMIC_INPUT, "usr/bin/cosmic-workspaces", install="make"),
+    cosmic("cosmic-notifications", COSMIC_GUI, "usr/bin/cosmic-notifications"),
+    cosmic("cosmic-idle", COSMIC_GUI, "usr/bin/cosmic-idle"),
+    cosmic("cosmic-screenshot", ("glibc", "gcc-runtime", "dbus"), "usr/bin/cosmic-screenshot"),
+    # COSMIC's own apps.
+    # Upstream's recipe builds the panel applet and the thumbnailer as packages of their own.
+    cosmic("cosmic-files", COSMIC_GUI + ("glib",), "usr/bin/cosmic-files",
+           options=("-p", "cosmic-files", "-p", "cosmic-files-applet", "-p", "cosmic-files-thumbnailer")),
+    cosmic("cosmic-term", COSMIC_GUI, "usr/bin/cosmic-term"),
+    cosmic("cosmic-edit", COSMIC_GUI + ("glib",), "usr/bin/cosmic-edit"),
+    # Starts the compositor and the shell's other programs; logind (elogind) but no systemd.
+    cosmic("cosmic-session", ("glibc", "gcc-runtime", "dbus", "elogind", "cosmic-comp", "cosmic-panel",
+                              "cosmic-settings-daemon", "cosmic-bg", "cosmic-osd", "cosmic-notifications",
+                              "cosmic-app-library", "cosmic-launcher", "cosmic-workspaces-epoch", "cosmic-idle",
+                              "xdg-desktop-portal-cosmic"),
+           "usr/bin/cosmic-session", options=("--no-default-features", "--features", "logind,autostart")),
+)
 
 
 PACKAGES = [
@@ -3056,6 +3147,9 @@ PACKAGES = [
     Package("dasbus", ("python", "pygobject"), kind="custom"),
     Package("orca", ("glibc", "glib", "libffi", "pcre2", "zlib", "python", "pygobject", "pyatspi", "dasbus", "gtk3", "speech-dispatcher", "at-spi2-core",
                      "gsettings-desktop-schemas"), kind="custom"),
+    # --- COSMIC (System76), epoch 1.12.0: Rust programs on libcosmic/iced and Smithay ---
+    Package("libdisplay-info-compat", ("glibc",), kind="custom"),
+    *COSMIC_PACKAGES,
 ]
 
 
@@ -3169,6 +3263,147 @@ def rust_cross_file(original):
 
 
 HOST_CARGO_C = Path("build/host-tools/cargo-c")
+
+
+def libdisplay_info_compat_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """libdisplay-info 0.3 beside the system's 0.4 (Mutter's): cosmic-comp's Smithay requires < 0.4. The sonames
+    differ (.so.3, .so.4), so the runtime library goes in /usr/lib; headers, the .pc file and the link symlink stay in
+    /usr/{include,lib}/libdisplay-info-0.3, where only a build that asks for them (cosmic-comp) looks."""
+    private = "libdisplay-info-0.3"
+    unit = work / pkg.name
+    unit.mkdir()
+    upstream = source(lock, cache, unit / "source")
+    sysroot = desktop.make_sysroot(output, unit, pkg.deps)
+    cross = desktop.cross_file(unit, sysroot)
+    build_dir, stage = unit / "build", unit / "package/root"
+    subprocess.run([*desktop.MESON, "setup", "--wrap-mode=nodownload", str(build_dir), str(upstream),
+                    "--prefix=/usr", f"--libdir=lib/{private}", f"--includedir=include/{private}",
+                    "--buildtype=release", "--cross-file", str(cross)], check=True)
+    subprocess.run([*desktop.MESON, "compile", "-C", str(build_dir)], check=True)
+    subprocess.run([*desktop.MESON, "install", "-C", str(build_dir), "--destdir", str(stage)], check=True)
+    shutil.rmtree(stage / "usr/bin", ignore_errors=True)   # di-edid-decode: 0.4's package has the current one
+    lib, private_lib = stage / "usr/lib", stage / "usr/lib" / private
+    for path in sorted(private_lib.glob("libdisplay-info.so.*")):
+        shutil.move(str(path), str(lib / path.name))
+    link = private_lib / "libdisplay-info.so"
+    link.unlink()
+    link.symlink_to("../libdisplay-info.so.3")
+    if not (lib / "libdisplay-info.so.3").exists() or not (private_lib / "pkgconfig/libdisplay-info.pc").is_file():
+        raise RuntimeError("libdisplay-info-compat: library or .pc file missing")
+    require_glibc_elf((lib / "libdisplay-info.so.3").resolve())
+    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
+
+
+HOST_JUST = Path("build/host-tools/just")
+
+
+def ensure_host_just(cache: Path) -> Path:
+    """just runs COSMIC's install recipes. Upstream's static musl binary, verified against the pinned SHA-256, is
+    a build-time host tool only; nothing from it is shipped."""
+    import hashlib
+    lock = tomllib.loads(Path("sources.lock.toml").read_text(encoding="utf-8"))["host_tools"]["just"]
+    binary = HOST_JUST.resolve() / "bin/just"
+    if not binary.is_file():
+        archive = cache / Path(lock["url"]).name
+        if not archive.is_file():
+            raise RuntimeError(f"just archive missing: {archive} (run tools/pin_source.py)")
+        if hashlib.sha256(archive.read_bytes()).hexdigest() != lock["sha256"]:
+            raise RuntimeError("just archive does not match its pinned checksum")
+        binary.parent.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(archive) as bundle:
+            bundle.extract(bundle.getmember("just"), binary.parent, filter="data")
+    return binary
+
+
+def cosmic_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """A COSMIC component. cargo builds its locked crate graph against the sysroot (--locked: every crate and git
+    dependency is checked against Cargo.lock), then upstream's own install recipe (its justfile, or its Makefile)
+    stages the files, so paths and data files match what every other distribution installs.
+
+    pkg.options are extra cargo arguments; pkg.env: install = just | make, cargo = no for data-only packages,
+    rustflags for extra RUSTFLAGS, pkgconfig for sysroot directories of .pc files searched first; pkg.pattern must
+    exist in the stage afterwards."""
+    unit = work / pkg.name
+    unit.mkdir()
+    upstream = source(lock, cache, unit / "source")
+    sysroot = desktop.make_sysroot(output, unit, pkg.deps)
+    root = sysroot.resolve()
+    stage = unit / "package/root"
+    stage.mkdir(parents=True)
+    env = {**os.environ}
+    if pkg.env.get("cargo", "yes") == "yes":
+        # Kept between runs (Rust builds are long): a later run only compiles what changed. Build with --keep so the
+        # work directory, and with it RUSTFLAGS' path remapping, stays the same; changed RUSTFLAGS rebuild everything.
+        target = Path("build/cargo-target").resolve() / pkg.name
+        target.mkdir(parents=True, exist_ok=True)
+        # Build scripts write generated .desktop and metainfo files to the source tree's target/xdgen, which the
+        # install recipes read. The source is unpacked afresh each run but cargo reruns a build script only when
+        # its inputs change, so keep that directory with the cargo output.
+        (target / "source-target").mkdir(exist_ok=True)
+        (upstream / "target").symlink_to(target / "source-target")
+        plain = unit / "plain-cross.ini"
+        plain.write_text("[binaries]\n[properties]\n", encoding="utf-8")
+        rust_cross_file(lambda _work, _sysroot: plain)(unit, sysroot)
+        for directory in reversed(pkg.env.get("pkgconfig", "").split()):
+            os.environ["PKG_CONFIG_LIBDIR"] = f"{root}/{directory}:{os.environ['PKG_CONFIG_LIBDIR']}"
+        # x11-dl asks pkg-config for libX11's libdir and keeps it as a dlopen search path: answer libdir queries
+        # with the target's own path (/usr/lib), not the sysroot's. Every other query keeps the sysroot prefix.
+        wrapper = unit / "pkg-config"
+        wrapper.write_text(f"#!/bin/sh\ncase \" $* \" in *\" --variable=libdir \"*) unset PKG_CONFIG_SYSROOT_DIR ;; "
+                           f"esac\nexec {shutil.which('pkg-config')} \"$@\"\n")
+        wrapper.chmod(0o755)
+        os.environ["PKG_CONFIG"] = str(wrapper)
+        env = {
+            **os.environ,
+            "CARGO_TARGET_DIR": str(target),
+            # Keep build-machine paths (the source tree, generated OUT_DIRs, the cargo registry) out of binaries.
+            "RUSTFLAGS": f"--remap-path-prefix={upstream}=. --remap-path-prefix={unit}=/build "
+                         f"--remap-path-prefix={target}=/target "
+                         f"--remap-path-prefix={Path.home()}=~ {pkg.env.get('rustflags', '')}".strip(),
+            "GETTEXT_SYSTEM": "1",                         # gettext-sys: glibc has libintl built in
+            "BINDGEN_EXTRA_CLANG_ARGS": f"--sysroot={root}",   # pipewire-sys: headers from the sysroot
+        }
+        subprocess.run(["cargo", "build", "--release", "--locked", "--target", RUST_TARGET,
+                        "-j", os.environ.get("MELDRA_JOBS", "2"), *pkg.options], cwd=upstream, env=env, check=True)
+        # The install recipes take binaries from $CARGO_TARGET_DIR/release; --target puts them one level down
+        # (target/release holds the build scripts and proc-macros built for the build machine).
+        view = unit / "install-target"
+        view.mkdir()
+        (view / "release").symlink_to(target / RUST_TARGET / "release")
+        env["CARGO_TARGET_DIR"] = str(view)
+        # pop-launcher's recipe reads target/release itself, not $CARGO_TARGET_DIR.
+        if not (target / "source-target/release").is_symlink():
+            (target / "source-target/release").symlink_to(target / RUST_TARGET / "release")
+    if pkg.env.get("install", "just") == "just":
+        just = ensure_host_just(cache)
+        # On PATH too: recipes such as cosmic-icons' and cosmic-bg's run `just` again for their subdirectories.
+        env["PATH"] = f"{just.parent}{os.pathsep}{env['PATH']}"
+        recipe = next(path for path in (upstream / "justfile", upstream / "Justfile") if path.is_file())
+        # pop-launcher's justfile has no prefix (it installs under rootdir/usr); just rejects unknown variables.
+        prefix = ["prefix=/usr"] if re.search(r"^prefix\s*:=", recipe.read_text(), re.M) else []
+        subprocess.run([str(just), f"rootdir={stage}", *prefix, "install"], cwd=upstream, env=env, check=True)
+    else:
+        subprocess.run(["make", "install", f"DESTDIR={stage}", "prefix=/usr",
+                        f"CARGO_TARGET_DIR={env.get('CARGO_TARGET_DIR', 'target')}"], cwd=upstream, env=env, check=True)
+    # Kiln refuses absolute symlinks (cosmic-applets links every applet to /usr/bin/cosmic-applets): make them
+    # relative within the package.
+    for path in sorted(stage.rglob("*")):
+        if path.is_symlink() and os.readlink(path).startswith("/"):
+            destination = os.readlink(path)
+            path.unlink()
+            path.symlink_to(os.path.relpath(destination, "/" + str(path.parent.relative_to(stage))))
+    for path in sorted(stage.rglob("*")):
+        if path.is_file() and not path.is_symlink() and path.read_bytes()[:4] == b"\x7fELF":
+            subprocess.run(["strip", "--strip-unneeded", str(path)], check=True)
+            require_glibc_elf(path)
+    for path in sorted(stage.rglob("*")):
+        if path.is_file() and not path.is_symlink() and str(unit).encode() in path.read_bytes():
+            raise RuntimeError(f"{pkg.name}: build path baked into {path.relative_to(stage)}")
+    if pkg.pattern and not (stage / pkg.pattern).exists():
+        raise RuntimeError(f"{pkg.name}: {pkg.pattern} was not installed")
+    if pkg.post:
+        pkg.post(stage)
+    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
 def ensure_host_cargo_c(lock: dict, cache: Path) -> None:
@@ -3587,6 +3822,8 @@ def main() -> int:
                     desktop.build_autotools(lock, pkg.name, args.cache, work, args.output,
                                             pkg.deps, pkg.options, pkg.pattern,
                                             no_relink=pkg.env.get("no_relink") == "yes")
+                elif pkg.kind == "cosmic":
+                    cosmic_build(pkg, lock, args.cache, work, args.output)
                 elif pkg.kind == "custom":
                     globals()[f"{pkg.name.replace('-', '_')}_build"](pkg, lock, args.cache, work, args.output)
                 else:

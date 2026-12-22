@@ -47,7 +47,11 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
 
 ### M3 — COSMIC
 
-- [ ] Get COSMIC DE (System76) working.
+- [x] Get COSMIC DE (System76) working. Epoch 1.12.0 (22 components, `[cosmic]` in `sources.lock.toml`) builds with
+  `kind="cosmic"` recipes and boots in QEMU from `assemble_gnome_rootfs.py --desktop cosmic`: cosmic-comp, the panel
+  and its applets, dock, wallpaper, Terminal and Settings work.
+  - [ ] AVIF wallpapers (cosmic-bg and cosmic-settings are built without `avif`, which needs libdav1d).
+  - [ ] A COSMIC smoke test like `gnome_smoke.py`.
 
 ### M4 — KDE Plasma
 

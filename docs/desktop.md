@@ -1,6 +1,7 @@
 # Desktop platform
 
-Meldra OS targets Wayland first and offers two installable sessions.
+Meldra OS targets Wayland first. Each desktop is its own image (`assemble_gnome_rootfs.py --desktop NAME`,
+`build_iso.py --desktop NAME`); the base system, drivers and services are shared.
 
 During desktop bring-up, both graphical profiles ship the pinned upstream
 `gnome-backgrounds` package plus the original GNOME Curves, Aqua Foot, and
@@ -21,6 +22,24 @@ GNOME currently assumes several service APIs often supplied by systemd projects.
 Meldra will initially package the required standalone daemons and compatibility
 interfaces rather than patching GNOME. Hearth supervises them. Any later
 replacement must preserve the relevant D-Bus and logind behavior.
+
+## Budgie
+
+Budgie 10.10 runs on labwc: the GTK3 panel, Raven, budgie-desktop-view and Budgie Control Center, started by
+budgie-session in its builtin (no systemd) mode. labwc-bridge (Python, with dbus-python) applies Budgie's settings
+to labwc. It boots in QEMU with a working menu, popovers and apps; GNOME's apps and services are shared.
+
+## COSMIC
+
+COSMIC epoch 1.12.0 from System76: cosmic-comp (a Smithay compositor) with its panel, applets, launcher, settings,
+settings daemon, portal and apps (Files, Terminal, Text Editor). Each component is cross-built with cargo against
+Meldra's sysroot and installed by its own upstream recipe. cosmic-session runs with logind (elogind) and without
+systemd; `start-cosmic` gives it a session bus and the audio services. It boots in QEMU with its panel, dock,
+wallpaper, Terminal and Settings working. Not yet: AVIF wallpapers (no libdav1d), and Firefox and COSMIC Store,
+which are left out of the dock.
+
+Build it with `build_gnome_platform.py --keep NAME` (or the whole set by name): `--keep` keeps the work directory
+fixed, so the cargo output kept in `build/cargo-target/` is reused instead of rebuilt.
 
 ## Labwc (alternative)
 
