@@ -4,7 +4,9 @@
 
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
-export PATH
+# Meldra's libraries are in /usr/lib, which glibc's loader cache does not cover (Hearth sets the same path).
+LD_LIBRARY_PATH=/usr/lib:/usr/lib64:/lib64
+export PATH LD_LIBRARY_PATH
 
 mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
 mount -t proc proc /proc

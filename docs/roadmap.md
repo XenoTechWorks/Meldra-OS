@@ -97,6 +97,16 @@ Run `make status` to see repository-backed gates rather than subjective percenta
 - [x] Virtual machines with QXL, standard VGA, Cirrus, VirtualBox or Hyper-V graphics reach the desktop with
   legacy BIOS boot too (their display drivers are in the kernel).
 
+- [x] Kiln is a pacman-style package manager (`kiln -S`, `-Syu`, `-R`, `-Q`...) with a TUI; sudo and nano are
+  preinstalled.
+- [x] Mantle: `/etc/meldra/system.toml` for the system's setup (hostname, time zone, keyboard, boot menu,
+  services, update source), with a full-screen editor; recovery mode; boot fallback to the previous kernel.
+- [x] Encrypted installs unlock at boot: the installer no longer puts the password file's newline into the disk
+  key, the early-boot image finds cryptsetup's libraries, and the unlock prompt is on the screen.
+- [x] Text consoles reach the screen (fbcon), for recovery mode and boot messages.
+- [ ] Kbuild: build packages from TOML recipes (replacing the Python recipes in `tools/build_gnome_platform.py`).
+- [ ] Kiln system states: atomic upgrades and rollback.
+
 ## Known issues
 
 - Nothing has been tested on a physical computer yet.

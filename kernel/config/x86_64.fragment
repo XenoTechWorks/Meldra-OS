@@ -96,6 +96,11 @@ CONFIG_DRM_RADEON=m
 CONFIG_DRM_NOUVEAU=m
 CONFIG_DRM_VIRTIO_GPU=y
 CONFIG_DRM_SIMPLEDRM=y
+# Text consoles on the screen (recovery mode, boot messages, and a console when graphics fail): DRM drivers
+# provide a framebuffer, and fbcon draws the console on it.
+CONFIG_DRM_FBDEV_EMULATION=y
+CONFIG_FRAMEBUFFER_CONSOLE=y
+CONFIG_FRAMEBUFFER_CONSOLE_DETECT_PRIMARY=y
 CONFIG_SYSFB_SIMPLEFB=y
 # Virtual machine displays: without its driver, a VM booted with legacy BIOS has no framebuffer at all and the
 # login screen waits for a display that never comes (virt-manager's default is QXL).

@@ -47,7 +47,7 @@ def host_tool(name: str) -> str:
     return found
 
 
-OWNED = {"meldra-session": "0.1.0", "meldra-backgrounds": "0.1.0", "meldra-desktop-apps": "0.1.0", "meldra-installer": "0.1.0", "meldra-update": "0.1.0", "meldra-boot": "0.1.0", "meldra-hwreport": "0.1.0", "meldra-reauth": "0.1.0", "meldra-greeter": "0.1.0", "meldra-crypt-initramfs": "0.1.0",
+OWNED = {"meldra-session": "0.1.0", "meldra-backgrounds": "0.1.0", "meldra-desktop-apps": "0.1.0", "meldra-installer": "0.1.0", "meldra-update": "0.1.0", "meldra-boot": "0.1.0", "meldra-hwreport": "0.1.0", "meldra-reauth": "0.1.0", "mantle": "0.1.0", "meldra-greeter": "0.1.0", "meldra-crypt-initramfs": "0.1.0",
          "gi-typelibs": "1.86.0"}   # built from this repository, so there is no upstream pin
 
 
@@ -1082,6 +1082,36 @@ def meldra_update_build(pkg: Package, lock: dict, cache: Path, work: Path, outpu
     build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
+# What recovery mode starts besides its menu: the normal services needed to repair the system (devices, the
+# hostname, /tmp and swap on installed systems), linked so they stay exactly what a normal start runs.
+RECOVERY_SERVICES = ("01-devpts", "02-tmp", "03-hostname", "03-swap", "10-udev", "11-udev-trigger")
+
+
+def mantle_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """Mantle (mantle/): the `mantle` command for /etc/meldra/system.toml, recovery mode's menu and service set,
+    and the service that clears the boot-failure counter once Meldra is up."""
+    del cache
+    stage = work / pkg.name / "package/root"
+    module = stage / "usr/lib/meldra/mantle"
+    shutil.copytree("mantle", module, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    launchers = {"usr/bin/mantle": "mantle", "usr/libexec/meldra/meldra-recovery": "mantle.recovery"}
+    for target, name in launchers.items():
+        launcher = stage / target
+        launcher.parent.mkdir(parents=True, exist_ok=True)
+        launcher.write_text("#!/bin/sh\nexport PYTHONPATH=/usr/lib/meldra${PYTHONPATH:+:$PYTHONPATH}\n"
+                            f'exec /usr/bin/python3 -m {name} "$@"\n', encoding="utf-8")
+        launcher.chmod(0o755)
+    services = stage / "etc/meldra/services"
+    services.mkdir(parents=True)
+    shutil.copy2("init/mantle/96-mantle-boot-ok.service", services / "96-mantle-boot-ok.service")
+    recovery = stage / "etc/meldra/recovery"
+    recovery.mkdir(parents=True)
+    shutil.copy2("init/mantle/90-recovery.service", recovery / "90-recovery.service")
+    for name in RECOVERY_SERVICES:
+        (recovery / f"{name}.service").symlink_to(f"../services/{name}.service")
+    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
+
+
 def ca_certificates_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
     """The system trust store: Mozilla's root certificates as curl.se extracts them (one pinned, dated PEM bundle),
     at /etc/ssl/certs/ca-certificates.crt, where OpenSSL, GnuTLS, glib-networking and p11-kit are built to look,
@@ -1453,6 +1483,7 @@ GRUB_MODULES = (
     "search_fs_file", "search_fs_uuid", "search_label", "echo", "test", "regexp", "ls", "cat", "reboot", "halt",
     "efi_gop", "all_video", "video", "minicmd", "loadenv", "sleep", "true", "probe", "gzio", "help", "keystatus",
     "serial", "terminal", "tpm", "efifwsetup", "gettext",
+    "chain",   # Mantle's [boot] other-systems entries start Windows and other systems' loaders
 )
 
 # Loaded from the boot medium or the EFI system partition next to grubx64.efi: an installed system's grub.cfg sits
@@ -3028,6 +3059,7 @@ PACKAGES = [
     Package("sof-firmware", (), kind="custom"),
     Package("microcode", (), kind="custom"),
     Package("meldra-reauth", ("glibc", "linux-pam"), kind="custom"),
+    Package("mantle", ("python", "kiln", "meldra-reauth", "busybox"), kind="custom"),
     Package("adwaita-fonts", (), kind="custom"),
     Package("open-sans-fonts", (), kind="custom"),
     Package("noto-sans-mono-fonts", (), kind="custom"),

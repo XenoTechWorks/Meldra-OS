@@ -305,6 +305,19 @@ static void stop_services(struct service *services, size_t count) {
     }
 }
 
+// Whether the kernel command line holds this word (as a whole word, not part of another option).
+static bool cmdline_has(const char *word) {
+    char line[4096] = {0};
+    FILE *file = fopen("/proc/cmdline", "r");
+    if (!file) return false;
+    size_t length = fread(line, 1, sizeof(line) - 1, file);
+    fclose(file);
+    line[length] = '\0';
+    for (char *token = strtok(line, " \t\n"); token; token = strtok(NULL, " \t\n"))
+        if (strcmp(token, word) == 0) return true;
+    return false;
+}
+
 int main(int argc, char **argv) {
     bool dry_run = argc == 3 && strcmp(argv[1], "--dry-run") == 0;
     const char *directory = dry_run ? argv[2] : "/etc/meldra/services";
@@ -315,7 +328,12 @@ int main(int argc, char **argv) {
     struct service services[MAX_SERVICES] = {0};
     if (!dry_run) mount_early_filesystems();
     open_consoles(dry_run);
-    status_line(STATUS_INFO, "Hearth is starting Meldra OS");
+    // Recovery mode (the boot menu's "recovery mode" entry adds meldra.recovery): only the services needed to
+    // repair the system, ending in the recovery menu, from /etc/meldra/recovery.
+    bool recovery = !dry_run && cmdline_has("meldra.recovery");
+    if (recovery) directory = "/etc/meldra/recovery";
+    status_line(STATUS_INFO, recovery ? "Hearth is starting Meldra OS in recovery mode"
+                                      : "Hearth is starting Meldra OS");
     if (!dry_run) {
         if (mount_failures[0]) status_line(STATUS_FAILED, "Failed to mount %s", mount_failures);
         else status_line(STATUS_OK, "Mounted early filesystems");

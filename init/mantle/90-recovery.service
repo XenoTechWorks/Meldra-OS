@@ -1,0 +1,4 @@
+# Recovery mode: the repair menu on the first text console (mantle/recovery.py), started again if it exits.
+description=Recovery menu
+command=exec /usr/libexec/meldra/meldra-recovery --console /dev/tty1
+respawn=yes

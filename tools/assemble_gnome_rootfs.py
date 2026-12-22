@@ -44,6 +44,8 @@ ROOTS = (
     "meldra-hwreport",
     # Checks the user's password (or fingerprint) for GNOME Shell's lock screen and for recovery mode.
     "meldra-reauth",
+    # /etc/meldra/system.toml (hostname, boot menu, services, updates) and recovery mode.
+    "mantle",
     # Screen reader (Super+Alt+S, or Settings > Accessibility): Orca, speech-dispatcher, espeak-ng.
     "orca",
     # A real shell for the terminal: bash and the GNU/procps tools (busybox remains /bin/sh for system scripts).

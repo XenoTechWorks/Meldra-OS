@@ -1,0 +1,4 @@
+# Meldra got this far: clear the boot-failure counter GRUB keeps for [boot] fallback (mantle/boot.py).
+description=Boot counter
+command=/usr/bin/mantle boot-ok
+respawn=no

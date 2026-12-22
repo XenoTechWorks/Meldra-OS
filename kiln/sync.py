@@ -397,6 +397,9 @@ def after_transaction(root: Path, boot_changed: bool) -> None:
     refresh_caches()
     if boot_changed:
         update_boot_files()
+        # A new kernel deserves a try even if the last one fell back to the previous kernel (mantle/boot.py).
+        if Path("/usr/bin/mantle").is_file():
+            subprocess.run(["/usr/bin/mantle", "boot-reset"], check=False)
         tui.warning("a new kernel is in place: restart to use it")
 
 

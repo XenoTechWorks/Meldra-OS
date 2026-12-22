@@ -140,20 +140,23 @@ elif [ -t 0 ] && [ "$assume_yes" != yes ]; then
     stty echo 2>/dev/null || true
     echo
 fi
-install_key=$password_file
+# The disk's key is exactly the password, as it will be typed at the unlock prompt. cryptsetup uses a key file
+# byte for byte, so the files given here (one line each) are never handed to it directly: their newline would
+# become part of the key, and the typed password would never unlock the disk.
+disk_password=$password
 if [ -n "$encryption_password_file" ]; then
-    install_key=$encryption_password_file
-    IFS= read -r encryption_password < "$install_key" || true
-    [ -n "$encryption_password" ] || die "the disk encryption password is empty"
-    encryption_password=""
+    IFS= read -r disk_password < "$encryption_password_file" || true
+    [ -n "$disk_password" ] || die "the disk encryption password is empty"
 else
     [ "$encrypt" != yes ] || [ -n "$password" ] || die "disk encryption needs a non-empty password"
 fi
-if [ "$encrypt" = yes ] && [ -z "$install_key" ]; then
+install_key=""
+if [ "$encrypt" = yes ]; then
     mkdir -p -m 0700 /run/meldra-install
     install_key=/run/meldra-install/disk-key
-    (umask 077; printf '%s\n' "$password" > "$install_key")
+    (umask 077; printf '%s' "$disk_password" > "$install_key")
 fi
+disk_password=""
 
 if [ "$swap" -gt 0 ] && [ "$mode" = erase ] && [ $(( size - 4 )) -lt "$swap" ]; then
     die "a ${swap} GiB swap file does not fit on a ${size} GiB disk"
@@ -343,27 +346,11 @@ cp /boot/vmlinuz "$efi/vmlinuz"
 cp /boot/ucode.img "$efi/ucode.img"
 cp /usr/lib/meldra/crypt-root-initramfs.img "$efi/initrd.img"
 rm -f "$efi/meldra.efi"
-kernel_options='rdinit=/init root=PARTLABEL=meldra-root rootfstype=ext4 rootwait rw init=/sbin/hearth console=tty0 console=ttyS0,115200'
-# GRUB reads this from beside itself; the kernel files are always in \EFI\Meldra on the same partition.
-cat > "$efi/grub.cfg" <<EOF
-set default=0
-set timeout_style=hidden
-set timeout=1
-
-menuentry 'Meldra OS' {
-    linux /EFI/Meldra/vmlinuz $kernel_options
-    initrd /EFI/Meldra/ucode.img /EFI/Meldra/initrd.img
-}
-if [ -f /EFI/Meldra/vmlinuz.old ]; then
-    menuentry 'Meldra OS (previous kernel)' {
-        linux /EFI/Meldra/vmlinuz.old $kernel_options
-        initrd /EFI/Meldra/ucode.img /EFI/Meldra/initrd.img
-    }
-fi
-menuentry 'Firmware settings' {
-    fwsetup
-}
-EOF
+# The installed system's configuration (/etc/meldra/system.toml, from the choices above) and its boot menu
+# (\EFI\Meldra\grub.cfg): Mantle writes both, and `sudo mantle` changes them later.
+/usr/bin/mantle --root "$target" init --force >/dev/null || die "could not write the system configuration"
+/usr/bin/mantle --root "$target" --esp "$target/boot/efi" apply --only boot --yes >/dev/null ||
+    die "could not write the boot menu"
 # A fresh disk stays bootable through the standard removable-media path even on firmware that forgets or refuses
 # boot entries. Alongside installs never overwrite another system's fallback loader.
 fallback_loader=no
