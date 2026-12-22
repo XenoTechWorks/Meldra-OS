@@ -1,0 +1,370 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""meldra-hwreport: what works on this computer, as a text file to attach to a hardware report.
+
+    meldra-hwreport                  write ~/meldra-hardware-report-<model>-<date>.txt
+    meldra-hwreport --suspend-test   also suspend for 20 seconds and check the computer comes back
+    meldra-hwreport --stdout         print the report instead
+
+Run it as root for the kernel log and the suspend test (it asks through pkexec when it can). It only reads
+the system (and, with --suspend-test, suspends it once); nothing is sent anywhere.
+
+The report starts with the problems it could find on its own, then everything it looked at: the machine,
+firmware and Secure Boot, CPU and microcode, every PCI and USB device with the driver bound to it, graphics,
+network, Bluetooth, audio, input devices, power, storage, cameras, and kernel warnings and errors.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+SYS = Path("/sys")
+PCI_CLASSES = {
+    "0x01": "storage", "0x02": "network", "0x03": "display", "0x04": "multimedia", "0x05": "memory",
+    "0x06": "bridge", "0x07": "communication", "0x08": "system", "0x09": "input", "0x0c": "serial bus",
+    "0x0d": "wireless", "0x10": "encryption", "0x11": "signal processing", "0x12": "accelerator",
+    "0x13": "instrumentation",
+}
+# Devices that legitimately run without a driver of their own.
+DRIVERLESS_OK = ("0x0600", "0x0601", "0x0604", "0x0605", "0x0680", "0x0500", "0x0880", "0x1180")
+
+
+def read(path: Path | str, default: str = "") -> str:
+    try:
+        return Path(path).read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return default
+
+
+def driver(device: Path) -> str:
+    link = device / "driver"
+    return os.path.basename(os.readlink(link)) if link.is_symlink() else ""
+
+
+def run(command: list[str]) -> str:
+    if not shutil.which(command[0]):
+        return ""
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+class Report:
+    def __init__(self) -> None:
+        self.sections: list[tuple[str, list[str]]] = []
+        self.problems: list[str] = []
+        self.notes: list[str] = []
+
+    def section(self, title: str, lines: list[str]) -> None:
+        self.sections.append((title, lines or ["(nothing found)"]))
+
+    def problem(self, text: str) -> None:
+        self.problems.append(text)
+
+    def text(self) -> str:
+        out = ["Meldra hardware report", "=" * 22, ""]
+        out.append("Problems found automatically:" if self.problems else "No problems were found automatically.")
+        out += [f"  ! {line}" for line in self.problems]
+        if self.notes:
+            out += ["", "Notes:"] + [f"  - {line}" for line in self.notes]
+        for title, lines in self.sections:
+            out += ["", f"## {title}", ""] + [f"  {line}" for line in lines]
+        return "\n".join(out) + "\n"
+
+
+def kernel_log() -> list[str]:
+    """Raw kernel log lines ("<priority>text"), when readable."""
+    raw = run(["dmesg", "-r"])
+    return raw.splitlines()
+
+
+def machine(report: Report) -> dict:
+    dmi = {name: read(SYS / "class/dmi/id" / name) for name in (
+        "sys_vendor", "product_name", "product_version", "product_family", "board_vendor", "board_name",
+        "bios_vendor", "bios_version", "bios_date", "chassis_type")}
+    chassis = {"8": "portable", "9": "laptop", "10": "notebook", "14": "sub-notebook", "30": "tablet",
+               "31": "convertible", "32": "detachable", "3": "desktop", "4": "desktop", "6": "mini tower",
+               "7": "tower", "13": "all-in-one", "35": "mini PC", "1": "other", "2": "unknown",
+               "17": "server", "23": "rack server"}.get(dmi["chassis_type"], f"type {dmi['chassis_type']}")
+    efi = (SYS / "firmware/efi").is_dir()
+    secure = "unknown"
+    variable = SYS / "firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+    try:
+        secure = "on" if variable.read_bytes()[4:5] == b"\x01" else "off"
+    except OSError:
+        if not efi:
+            secure = "not applicable (BIOS mode)"
+    live = Path("/mnt/meldra-live/lower").is_dir() or "rdinit=/init" in read("/proc/cmdline") and \
+        Path("/live").exists()
+    report.section("Machine", [
+        f"Model: {dmi['sys_vendor']} {dmi['product_name']} ({dmi['product_version']}, {dmi['product_family']})",
+        f"Board: {dmi['board_vendor']} {dmi['board_name']}",
+        f"Firmware: {dmi['bios_vendor']} {dmi['bios_version']} ({dmi['bios_date']})",
+        f"Form: {chassis}",
+        f"Boot: {'UEFI' if efi else 'legacy BIOS'}, Secure Boot {secure}",
+        f"Meldra: kernel {platform.release()}, {'live system' if live else 'installed system'}",
+        f"Kernel command line: {read('/proc/cmdline')}",
+    ])
+    return {"chassis": chassis, "efi": efi, "secure": secure,
+            "model": f"{dmi['sys_vendor']}-{dmi['product_name']}"}
+
+
+def cpu(report: Report, log: list[str]) -> None:
+    info = read("/proc/cpuinfo")
+    model = re.search(r"^model name\s*:\s*(.+)$", info, re.M)
+    microcode = re.search(r"^microcode\s*:\s*(.+)$", info, re.M)
+    count = len(re.findall(r"^processor\s*:", info, re.M))
+    early = [line.split(">", 1)[-1] for line in log if "microcode:" in line]
+    governor = read(SYS / "devices/system/cpu/cpu0/cpufreq/scaling_driver")
+    memory = re.search(r"MemTotal:\s*(\d+)", read("/proc/meminfo"))
+    lines = [f"CPU: {model.group(1) if model else '?'} ({count} threads)",
+             f"Microcode revision: {microcode.group(1) if microcode else '?'}",
+             f"Frequency driver: {governor or 'none'}",
+             f"Memory: {int(memory.group(1)) / 1024 / 1024:.1f} GiB" if memory else "Memory: ?"]
+    lines += [f"Kernel: {line.strip()}" for line in early[:4]]
+    if not governor:
+        report.problem("No CPU frequency driver is active (battery life and heat suffer)")
+    report.section("CPU and memory", lines)
+
+
+def pci(report: Report) -> list[dict]:
+    devices = []
+    for device in sorted((SYS / "bus/pci/devices").glob("*")):
+        entry = {
+            "slot": device.name, "class": read(device / "class"), "vendor": read(device / "vendor"),
+            "device": read(device / "device"), "subsystem": f"{read(device / 'subsystem_vendor')}:"
+                                                           f"{read(device / 'subsystem_device')}",
+            "driver": driver(device),
+        }
+        entry["kind"] = PCI_CLASSES.get(entry["class"][:4], "other")
+        devices.append(entry)
+    lines = []
+    for entry in devices:
+        lines.append(f"{entry['slot']}  {entry['vendor'][2:]}:{entry['device'][2:]}  class {entry['class'][2:]} "
+                      f"({entry['kind']})  subsystem {entry['subsystem'].replace('0x', '')}  "
+                      f"driver: {entry['driver'] or '-'}")
+        if not entry["driver"] and entry["class"][:6] not in DRIVERLESS_OK and entry["kind"] in (
+                "network", "display", "multimedia", "storage", "wireless", "serial bus", "input"):
+            report.problem(f"PCI {entry['kind']} device {entry['vendor'][2:]}:{entry['device'][2:]} "
+                           f"({entry['slot']}) has no driver")
+    report.section("PCI devices (vendor:device; look IDs up at https://pci-ids.ucw.cz)", lines)
+    return devices
+
+
+def usb(report: Report) -> None:
+    lines = []
+    for device in sorted((SYS / "bus/usb/devices").glob("*")):
+        if not (device / "idVendor").is_file():
+            continue
+        drivers = sorted({driver(interface) for interface in device.glob(f"{device.name}:*")} - {""})
+        name = " ".join(filter(None, (read(device / "manufacturer"), read(device / "product"))))
+        lines.append(f"{device.name:8} {read(device / 'idVendor')}:{read(device / 'idProduct')}  {name or '?'}  "
+                     f"drivers: {', '.join(drivers) or '-'}")
+        if not drivers and read(device / "bDeviceClass") != "09":
+            report.notes.append(f"USB device {read(device / 'idVendor')}:{read(device / 'idProduct')} "
+                                f"({name or 'unnamed'}) has no driver")
+    report.section("USB devices", lines)
+
+
+def graphics(report: Report, devices: list[dict]) -> None:
+    lines = []
+    drivers = []
+    for card in sorted((SYS / "class/drm").glob("card[0-9]")):
+        name = driver(card / "device")
+        if name == "virtio-pci":      # the PCI transport; the GPU driver sits on the virtio device below it
+            name = next((driver(sub) for sub in (card / "device").glob("virtio*") if driver(sub)), name)
+        drivers.append(name)
+        connectors = [f"{c.name.split('-', 1)[1]}={read(c / 'status')}" for c in sorted(card.parent.glob(f"{card.name}-*"))]
+        lines.append(f"{card.name}: driver {name or '?'}; outputs {', '.join(connectors) or 'none'}")
+    for path in sorted(Path("/dev/dri").glob("renderD*")) if Path("/dev/dri").is_dir() else []:
+        lines.append(f"render node {path}")
+    accelerated = [d for d in drivers if d in ("i915", "xe", "amdgpu", "radeon", "nouveau", "virtio_gpu", "vmwgfx")]
+    gpus = [d for d in devices if d["kind"] == "display"]
+    if gpus and not accelerated:
+        report.problem("No accelerated graphics driver is running (only a basic framebuffer): "
+                       + ", ".join(f"{d['vendor'][2:]}:{d['device'][2:]}" for d in gpus))
+    for engine in ("vulkaninfo", "eglinfo"):
+        summary = run([engine, "--summary"]) if engine == "vulkaninfo" else ""
+        if summary:
+            lines += [line.strip() for line in summary.splitlines() if "deviceName" in line or "driverName" in line]
+    report.section("Graphics", lines)
+
+
+def network(report: Report, devices: list[dict]) -> None:
+    lines = []
+    wifi = False
+    for interface in sorted((SYS / "class/net").glob("*")):
+        if interface.name == "lo":
+            continue
+        wireless = (interface / "wireless").is_dir() or (interface / "phy80211").exists()
+        wifi |= wireless
+        lines.append(f"{interface.name}: {'Wi-Fi' if wireless else 'wired/other'}, driver "
+                     f"{driver(interface / 'device') or '?'}, state {read(interface / 'operstate')}")
+    for switch in sorted((SYS / "class/rfkill").glob("rfkill*")):
+        blocked = [kind for kind, file in (("soft", "soft"), ("hard", "hard")) if read(switch / file) == "1"]
+        lines.append(f"rfkill {read(switch / 'type')} {read(switch / 'name')}: "
+                     f"{'blocked (' + ', '.join(blocked) + ')' if blocked else 'not blocked'}")
+        if "hard" in blocked:
+            report.problem(f"{read(switch / 'type')} is switched off in hardware (a key or switch on the computer)")
+    wireless_cards = [d for d in devices if d["kind"] == "network" and d["class"].startswith("0x0280")]
+    if wireless_cards and not wifi:
+        report.problem("A Wi-Fi card is present but no Wi-Fi interface exists (driver or firmware missing)")
+    status = run(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"])
+    lines += [f"NetworkManager: {line}" for line in status.splitlines()]
+    report.section("Network", lines)
+    bluetooth = [f"{h.name}: {read(h / 'name') or 'controller'}" for h in sorted((SYS / "class/bluetooth").glob("hci*"))]
+    report.section("Bluetooth", bluetooth)
+
+
+def audio(report: Report) -> None:
+    cards = read("/proc/asound/cards")
+    lines = cards.splitlines() if cards else []
+    for card in sorted((SYS / "class/sound").glob("card*")):
+        lines.append(f"{card.name}: driver {driver(card / 'device') or '?'}")
+    if not cards or "no soundcards" in cards:
+        report.problem("No sound card is available (on Intel laptops this is often the SOF audio firmware)")
+    report.section("Audio", lines)
+
+
+def inputs(report: Report, form: str) -> None:
+    text = read("/proc/bus/input/devices")
+    names = re.findall(r'^N: Name="(.*)"$', text, re.M)
+    report.section("Input devices", names)
+    if form in ("laptop", "notebook", "portable", "sub-notebook", "convertible", "detachable") and \
+            not any(re.search(r"touchpad|trackpad|synaptics|elan|alps|glidepoint|i2c hid", n, re.I) for n in names):
+        report.problem("This is a laptop but no touchpad was found")
+
+
+def power(report: Report, form: str) -> None:
+    lines = []
+    batteries = 0
+    for supply in sorted((SYS / "class/power_supply").glob("*")):
+        kind = read(supply / "type")
+        batteries += kind == "Battery"
+        details = ", ".join(f"{k} {read(supply / k)}" for k in ("status", "capacity", "online") if (supply / k).is_file())
+        lines.append(f"{supply.name}: {kind}; {details}")
+    for light in sorted((SYS / "class/backlight").glob("*")):
+        lines.append(f"backlight {light.name}: {read(light / 'brightness')}/{read(light / 'max_brightness')} "
+                     f"({read(light / 'type')})")
+    sleep = read(SYS / "power/mem_sleep")
+    lines.append(f"sleep states: {read(SYS / 'power/state')}; suspend type: {sleep}")
+    if form in ("laptop", "notebook", "portable", "sub-notebook", "convertible", "detachable"):
+        if not batteries:
+            report.problem("This is a laptop but no battery was found")
+        if not list((SYS / "class/backlight").glob("*")):
+            report.problem("No screen brightness control was found")
+    report.section("Power", lines)
+
+
+def storage(report: Report) -> None:
+    lines = []
+    for block in sorted((SYS / "block").glob("*")):
+        if block.name.startswith(("loop", "ram", "zram", "dm-")):
+            continue
+        size = int(read(block / "size", "0")) * 512 / 1e9
+        model = read(block / "device/model") or read(block / "device/name")
+        lines.append(f"{block.name}: {size:.0f} GB {model} ({'removable' if read(block / 'removable') == '1' else 'fixed'}), "
+                     f"driver {driver(block / 'device') or driver(block / 'device/device') or '?'}")
+    report.section("Storage", lines)
+    cameras = [f"{v.name}: {read(v / 'name')}" for v in sorted((SYS / "class/video4linux").glob("video*"))]
+    report.section("Cameras", cameras)
+
+
+def log_section(report: Report, log: list[str]) -> None:
+    if not log:
+        report.notes.append("The kernel log could not be read: run meldra-hwreport as root for it")
+        return
+    important = []
+    firmware = []
+    for line in log:
+        match = re.match(r"<(\d+)>(?:\[[^\]]*\]\s*)?(.*)", line)
+        priority, text = (int(match.group(1)) & 7, match.group(2)) if match else (6, line)
+        if re.search(r"firmware.*(fail|not found|error)|Direct firmware load .* failed", text, re.I):
+            firmware.append(text)
+        if priority <= 4:
+            important.append(text)
+    for text in firmware[:20]:
+        report.problem(f"Firmware: {text}")
+    report.section(f"Kernel warnings and errors ({len(important)})", important[-200:])
+
+
+def suspend_test(report: Report) -> None:
+    alarm = SYS / "class/rtc/rtc0/wakealarm"
+    if os.geteuid() != 0 or not alarm.exists():
+        report.notes.append("Suspend test skipped (needs root and a real-time clock alarm)")
+        return
+    before = len(kernel_log())
+    alarm.write_text("0")
+    alarm.write_text(f"+20")
+    started = time.monotonic()
+    wall = time.time()
+    try:
+        Path("/sys/power/state").write_text("mem")
+    except OSError as error:
+        report.problem(f"Suspend failed to start: {error}")
+        return
+    slept = time.time() - wall - (time.monotonic() - started)
+    errors = [line for line in kernel_log()[before:] if re.match(r"<[0-3]>", line)]
+    report.section("Suspend test", [f"suspended and resumed; about {max(slept, 0):.0f} s asleep",
+                                    *[f"error after resume: {line}" for line in errors[:30]]])
+    if errors:
+        report.problem(f"{len(errors)} kernel errors appeared around suspend/resume (see 'Suspend test')")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--suspend-test", action="store_true")
+    parser.add_argument("--stdout", action="store_true")
+    parser.add_argument("--no-elevate", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if os.geteuid() != 0 and not args.no_elevate and shutil.which("pkexec") and sys.stdin.isatty():
+        print("meldra-hwreport: asking for administrator rights to read the kernel log "
+              "(cancel to make a report without it)")
+        os.execvp("pkexec", ["pkexec", os.path.realpath(sys.argv[0]), "--no-elevate", *sys.argv[1:]])
+    report = Report()
+    log = kernel_log()
+    facts = machine(report)
+    cpu(report, log)
+    devices = pci(report)
+    usb(report)
+    graphics(report, devices)
+    network(report, devices)
+    audio(report)
+    inputs(report, facts["chassis"])
+    power(report, facts["chassis"])
+    storage(report)
+    if args.suspend_test:
+        suspend_test(report)
+    log_section(report, kernel_log() if args.suspend_test else log)
+    text = report.text()
+    if args.stdout:
+        sys.stdout.write(text)
+        return 0
+    home = Path.home()
+    owner = None
+    if os.environ.get("PKEXEC_UID"):
+        import pwd
+        entry = pwd.getpwuid(int(os.environ["PKEXEC_UID"]))
+        home, owner = Path(entry.pw_dir), (entry.pw_uid, entry.pw_gid)
+    model = re.sub(r"[^A-Za-z0-9]+", "-", facts["model"]).strip("-").lower() or "computer"
+    path = home / f"meldra-hardware-report-{model}-{datetime.date.today().isoformat()}.txt"
+    path.write_text(text, encoding="utf-8")
+    if owner:
+        os.chown(path, *owner)
+    print(f"{len(report.problems)} problem(s) found; the report is {path}")
+    print("Attach it to a hardware report: https://github.com/XenoTechWorks/Meldra-OS/issues/new?template=hardware-report.md")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

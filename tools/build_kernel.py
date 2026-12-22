@@ -7,6 +7,9 @@ Produces build/bzImage and two Kiln packages in --packages:
   linux-modules  /usr/lib/modules/<release> with modules.dep etc., for Wi-Fi, GPU and audio drivers that
                  load firmware from the root filesystem
 
+With Meldra's Secure Boot key present (~/.config/meldra/secureboot-key.pem, see tools/secureboot.py), the kernel
+image is signed with it; without it the kernel still boots, with Secure Boot off.
+
 --jobs defaults to MELDRA_JOBS or 2: the maintainer's machine has no CPU fan. CI passes $(nproc).
 """
 
@@ -17,6 +20,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import tomllib
 
@@ -44,7 +48,7 @@ def packaged_depmod(packages: Path, stage: Path, release: str) -> bool:
         if not loader.is_file() or not depmod.exists():
             return False
         libraries = ":".join(str(root / path) for path in ("lib64", "usr/lib64", "usr/lib"))
-        run([str(loader), "--library-path", libraries, str(depmod), "-b", str(stage), release])
+        run([str(loader), "--library-path", libraries, str(depmod), "-b", str(stage / "usr"), release])
     return True
 
 
@@ -76,13 +80,43 @@ def package_kernel(source: Path, output: Path, packages: Path, version: str) -> 
     # Prefer the host tool, but keep kernel packaging reproducible on minimal hosts by falling back to Meldra's
     # already-pinned kmod package through its own loader. Module metadata is architecture data, not host ABI.
     if shutil.which("depmod") or Path("/sbin/depmod").exists():
-        run([shutil.which("depmod") or "/sbin/depmod", "-b", str(stage), release])
+        # The modules live in usr/lib/modules (Meldra's /lib is a link to usr/lib), so usr is depmod's base.
+        run([shutil.which("depmod") or "/sbin/depmod", "-b", str(stage / "usr"), release])
     elif not packaged_depmod(packages, stage, release):
         raise RuntimeError("depmod is required: install host kmod or build the glibc and kmod Kiln packages")
     if not (tree / "modules.dep").is_file():
         raise RuntimeError("modules.dep was not written")
     write_manifest(modules / "KILN.toml", "linux-modules", version, ())
     print(build(modules, packages / f"linux-modules-{version}.kiln"))
+
+
+def dropped_options(fragment: Path, config: Path) -> list[str]:
+    """Options the fragment sets that olddefconfig did not keep (misspelt, or a dependency is missing)."""
+    final = {}
+    for line in config.read_text(encoding="utf-8").splitlines():
+        if line.startswith("CONFIG_") and "=" in line:
+            key, _, value = line.partition("=")
+            final[key] = value
+        elif line.startswith("# CONFIG_") and line.endswith(" is not set"):
+            final[line[2:-11]] = "n"
+    dropped = []
+    for line in fragment.read_text(encoding="utf-8").splitlines():
+        if line.startswith("CONFIG_") and "=" in line:
+            key, _, value = line.partition("=")
+            if final.get(key, "n") != value and not (value == "n" and key not in final):
+                dropped.append(f"{key}={value} (now {final.get(key, 'unset')})")
+    return dropped
+
+
+def sign_kernel(image: Path) -> bool:
+    """Sign the kernel's EFI stub with Meldra's Secure Boot key, if this machine has it."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from tools.secureboot import KEY, CERT, sign
+    if not KEY.is_file():
+        print(f"warning: {KEY} is missing: the kernel is unsigned and boots only with Secure Boot off", flush=True)
+        return False
+    sign(image)
+    return True
 
 
 def write_manifest(path: Path, name: str, version: str, dependencies: tuple[str, ...]) -> None:
@@ -114,11 +148,17 @@ def main() -> int:
     os.environ.update({"PATH": environment["PATH"]})
     run(["make", f"O={output}", "x86_64_defconfig"], cwd=source)
     merge = source / "scripts/kconfig/merge_config.sh"
-    run([str(merge), "-m", "-O", str(output), str(output / ".config"),
-         str(Path("kernel/config/x86_64.fragment").resolve())], cwd=source)
+    # The SBAT section shim checks needs an absolute path, so it goes in a fragment made here.
+    sbat = output / "meldra-sbat.fragment"
+    sbat.write_text(f'CONFIG_EFI_SBAT_FILE="{Path("kernel/sbat.csv").resolve()}"\n', encoding="utf-8")
+    fragment = Path("kernel/config/x86_64.fragment").resolve()
+    run([str(merge), "-m", "-O", str(output), str(output / ".config"), str(fragment), str(sbat)], cwd=source)
     run(["make", f"O={output}", "olddefconfig"], cwd=source)
+    for line in dropped_options(fragment, output / ".config"):
+        print(f"warning: not in the final config: {line}", flush=True)
     if not args.configure_only:
         run(["make", f"O={output}", f"-j{args.jobs}", "bzImage", "modules"], cwd=source)
+        sign_kernel(output / "arch/x86/boot/bzImage")
         destination = Path("build/bzImage")
         shutil.copy2(output / "arch/x86/boot/bzImage", destination)
         print(f"built {destination}")

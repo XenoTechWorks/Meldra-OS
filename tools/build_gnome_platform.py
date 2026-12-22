@@ -31,7 +31,7 @@ from tools.build_graphics_packages import manifest, python_wheel, require_glibc_
 import tools.build_desktop_libraries as desktop
 
 
-OWNED = {"meldra-session": "0.1.0", "meldra-backgrounds": "0.1.0", "meldra-desktop-apps": "0.1.0", "meldra-installer": "0.1.0", "meldra-update": "0.1.0", "meldra-greeter": "0.1.0", "meldra-crypt-initramfs": "0.1.0",
+OWNED = {"meldra-session": "0.1.0", "meldra-backgrounds": "0.1.0", "meldra-desktop-apps": "0.1.0", "meldra-installer": "0.1.0", "meldra-update": "0.1.0", "meldra-boot": "0.1.0", "meldra-hwreport": "0.1.0", "meldra-greeter": "0.1.0", "meldra-crypt-initramfs": "0.1.0",
          "gi-typelibs": "1.86.0"}   # built from this repository, so there is no upstream pin
 
 
@@ -54,7 +54,11 @@ def pin(lock_data: dict, name: str) -> dict:
 class Package:
     def __init__(self, name, deps, kind="meson", options=(), pattern=None, post=None, env=None,
                  introspect=False, rust=False, target_tools=None, host_python=False, patches=(),
-                 host_programs=(), source_tools=()):
+                 host_programs=(), source_tools=(), wraps=(), bindgen=False):
+        # Meson subprojects (.wrap files in the source) to fetch before the offline setup, checked against the
+        # hashes those wrap files pin; bindgen: put the pinned bindgen host tool on PATH.
+        self.wraps = tuple(wraps)
+        self.bindgen = bindgen
         # (lock key, path inside that pinned source): build-time scripts put on PATH (xdt-gen-visibility).
         self.source_tools = tuple(source_tools)
         self.host_programs = tuple(host_programs)  # build-machine programs the sandbox lacks, run on the host
@@ -1012,6 +1016,16 @@ def meldra_crypt_initramfs_build(pkg: Package, lock: dict, cache: Path, work: Pa
           output / f"{pkg.name}-{lock['version']}.kiln")
 
 
+def meldra_hwreport_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """meldra-hwreport (hwreport/): a text report of what works on this computer, for hardware testing."""
+    del cache
+    stage = work / pkg.name / "package/root"
+    (stage / "usr/bin").mkdir(parents=True)
+    shutil.copy2("hwreport/meldra-hwreport", stage / "usr/bin/meldra-hwreport")
+    (stage / "usr/bin/meldra-hwreport").chmod(0o755)
+    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
+
+
 def meldra_update_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
     """meldra-update (update/meldra-update), the public half of Meldra's update signing key (keys/), and the
     repository address: the signed index and packages that tools/publish_updates.py uploads to this project's
@@ -1135,8 +1149,12 @@ def lz4_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -
 
 
 FIRMWARE_SELECTION = (
-    # GPUs
-    "amdgpu/", "radeon/", "i915/", "xe/",
+    # GPUs (NVIDIA: GSP firmware for nouveau on GTX 16/RTX cards, signed firmware for older ones)
+    "amdgpu/", "radeon/", "i915/", "xe/", "nvidia/",
+    # Bluetooth (Intel, Qualcomm, Realtek; MediaTek's is under mediatek/)
+    "intel/ibt-", "qca/", "rtl_bt/",
+    # Laptop audio amplifiers and Intel's AVS audio DSP; sensor hubs (lid, rotation); AMD's TEE (power management)
+    "cirrus/", "intel/avs/", "intel/ish/", "amdtee/",
     # Wi-Fi and Bluetooth-combo chips
     "iwlwifi-", "intel/iwlwifi/", "rtw88/", "rtw89/", "mediatek/", "ath9k_htc/", "ath10k/", "ath11k/", "ath12k/",
     "brcm/", "cypress/", "rtlwifi/",
@@ -1150,8 +1168,7 @@ FIRMWARE_SELECTION = (
 def linux_firmware_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
     """A selection of linux-firmware (GPU, Wi-Fi, network) in /lib/firmware, where the kernel looks.
 
-    Symlinks the upstream install script would create ("Link:" lines in WHENCE) are made too. NVIDIA GSP
-    firmware is left out for now (large; only needed by nouveau on RTX 20 and newer)."""
+    Symlinks the upstream install script would create ("Link:" lines in WHENCE) are made too."""
     import tarfile
     archive = cache / lock.get("file", Path(lock["url"]).name)
     import hashlib
@@ -1214,15 +1231,215 @@ def linux_firmware_build(pkg: Package, lock: dict, cache: Path, work: Path, outp
                 not path.relative_to(firmware).parts[0].startswith("LICEN"):
             subprocess.run(["xz", "--check=crc32", "-9", "--threads=1", str(path)], check=True)
             compressed += 1
-    for path in sorted(firmware.rglob("*")):
-        if path.is_symlink():
-            target = os.readlink(path)
-            path.unlink()
-            path.with_name(path.name + ".xz").symlink_to(target + ".xz")
-    size = sum(f.stat().st_size for f in firmware.rglob("*") if f.is_file())
+    relink_compressed(firmware)
+    size = sum(f.stat().st_size for f in firmware.rglob("*") if f.is_file() and not f.is_symlink()
+               and not any((firmware / parent).is_symlink() for parent in f.relative_to(firmware).parents))
     print(f"linux-firmware: {size / 1e6:.0f} MB after trimming {dropped} old Intel Wi-Fi versions and "
           f"compressing {compressed} files; {links} links")
     build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
+
+
+def relink_compressed(firmware: Path) -> None:
+    """After compressing, file links must name the .xz files; links to folders (NVIDIA chips sharing another's
+    firmware) stay as they are."""
+    for path in sorted(firmware.rglob("*")):
+        if path.is_symlink() and not path.resolve().is_dir():
+            target = os.readlink(path)
+            path.unlink()
+            path.with_name(path.name + ".xz").symlink_to(target + ".xz")
+
+
+def compress_firmware(firmware: Path) -> int:
+    count = 0
+    for path in sorted(firmware.rglob("*")):
+        if path.is_file() and not path.is_symlink():
+            subprocess.run(["xz", "--check=crc32", "-9", "--threads=1", str(path)], check=True)
+            count += 1
+    relink_compressed(firmware)
+    return count
+
+
+def sof_firmware_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """Sound Open Firmware: the DSP firmware and topologies Intel laptops since about 2019 need for their speakers
+    and digital microphones, in /lib/firmware/intel where the SOF driver looks (xz-compressed like linux-firmware)."""
+    unit = work / pkg.name
+    unit.mkdir()
+    upstream = source(lock, cache, unit / "source")
+    top = upstream
+    stage = unit / "package/root"
+    firmware = stage / "lib/firmware/intel"
+    firmware.mkdir(parents=True)
+    for name in ("sof", "sof-tplg", "sof-ipc4", "sof-ipc4-lib", "sof-ipc4-tplg", "sof-ace-tplg"):
+        if (top / name).is_symlink():
+            (firmware / name).symlink_to(os.readlink(top / name))
+        elif (top / name).is_dir():
+            shutil.copytree(top / name, firmware / name, symlinks=True)
+    notices = stage / "usr/share/licenses/sof-firmware"
+    notices.mkdir(parents=True)
+    for name in ("LICENCE.Intel", "LICENCE.NXP", "Notice.NXP"):
+        shutil.copy2(top / name, notices / name)
+    count = compress_firmware(firmware)
+    print(f"sof-firmware: {count} files")
+    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
+
+
+def newc_archive(files: dict[str, bytes]) -> bytes:
+    """An uncompressed cpio (newc) archive with fixed owners and times: the early-microcode format the kernel
+    reads from the front of the initramfs."""
+    out = bytearray()
+    inode = 1
+    def entry(name: str, mode: int, data: bytes) -> None:
+        nonlocal inode
+        encoded = name.encode() + b"\0"
+        header = "070701" + "".join(f"{value:08X}" for value in (
+            inode, mode, 0, 0, 1, 0, len(data), 0, 0, 0, 0, len(encoded), 0))
+        out.extend(header.encode() + encoded)
+        out.extend(b"\0" * (-len(out) % 4))
+        out.extend(data)
+        out.extend(b"\0" * (-len(out) % 4))
+        inode += 1
+    directories = sorted({str(Path(name).parents[i]) for name in files for i in range(len(Path(name).parts) - 1)})
+    for directory in directories:
+        entry(directory, 0o040755, b"")
+    for name in sorted(files):
+        entry(name, 0o100644, files[name])
+    entry("TRAILER!!!", 0, b"")
+    out.extend(b"\0" * (-len(out) % 512))
+    return bytes(out)
+
+
+def microcode_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """CPU microcode (security and stability fixes the CPU loads at every start) as /boot/ucode.img: an early cpio
+    GRUB puts in front of the initramfs, so the kernel applies it before anything else runs. Intel's comes from
+    Intel's pinned release, AMD's from the pinned linux-firmware."""
+    import tarfile
+    unit = work / pkg.name
+    unit.mkdir()
+    top = source(lock, cache, unit / "source")
+    intel = b"".join((top / "intel-ucode" / name).read_bytes() for name in sorted(os.listdir(top / "intel-ucode")))
+    firmware_lock = pin(tomllib.loads(Path("sources.lock.toml").read_text(encoding="utf-8")), "linux-firmware")
+    archive = cache / firmware_lock.get("file", Path(firmware_lock["url"]).name)
+    amd = b""
+    with tarfile.open(archive) as bundle:
+        for member in sorted(bundle.getmembers(), key=lambda m: m.name):
+            name = member.name.split("/", 1)[-1]
+            if name.startswith("amd-ucode/microcode_amd") and name.endswith(".bin") and member.isfile():
+                amd += bundle.extractfile(member).read()
+    if len(intel) < 1_000_000 or len(amd) < 10_000:
+        raise RuntimeError(f"microcode: suspiciously little microcode (Intel {len(intel)}, AMD {len(amd)} bytes)")
+    stage = unit / "package/root"
+    (stage / "boot").mkdir(parents=True)
+    (stage / "boot/ucode.img").write_bytes(newc_archive({
+        "kernel/x86/microcode/GenuineIntel.bin": intel, "kernel/x86/microcode/AuthenticAMD.bin": amd}))
+    print(f"microcode: Intel {len(intel) / 1e6:.1f} MB, AMD {len(amd) / 1e6:.2f} MB")
+    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
+
+
+GRUB_MODULES = (
+    "part_gpt", "part_msdos", "fat", "iso9660", "ext2", "normal", "linux", "boot", "configfile", "search",
+    "search_fs_file", "search_fs_uuid", "search_label", "echo", "test", "regexp", "ls", "cat", "reboot", "halt",
+    "efi_gop", "all_video", "video", "minicmd", "loadenv", "sleep", "true", "probe", "gzio", "help", "keystatus",
+    "serial", "terminal", "tpm", "efifwsetup", "gettext",
+)
+
+# Loaded from the boot medium or the EFI system partition next to grubx64.efi: an installed system's grub.cfg sits
+# beside it; a Meldra ISO's is found by the marker file only Meldra media carry (tools/build_iso.py).
+GRUB_EARLY_CONFIG = """\
+if [ -f "$cmdpath/grub.cfg" ]; then
+    configfile "$cmdpath/grub.cfg"
+fi
+if search --no-floppy --set=root --file /boot/grub/meldra-medium; then
+    configfile /boot/grub/grub.cfg
+fi
+echo "Meldra: no grub.cfg was found next to GRUB or on a Meldra live medium."
+sleep 30
+"""
+
+
+def deb_member(deb: Path, inside: str, work: Path) -> bytes:
+    """One file from a Debian package (ar archive holding data.tar.*)."""
+    import tarfile
+    unpack = work / ("deb-" + deb.stem)
+    unpack.mkdir(parents=True)
+    subprocess.run(["ar", "x", str(deb.resolve())], cwd=unpack, check=True)
+    data = next(unpack.glob("data.tar.*"))
+    with tarfile.open(data) as bundle:
+        return bundle.extractfile("./" + inside.lstrip("/")).read()
+
+
+def meldra_boot_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """The Secure Boot chain, in /usr/lib/meldra/boot for the installer and the ISO builder:
+
+      BOOTX64.EFI   Debian's shim, signed by Microsoft (checked here against both of Microsoft's UEFI CAs)
+      mmx64.efi     MokManager, signed by Debian's key that shim trusts: enrolls Meldra's key once
+      grubx64.efi   GRUB 2.14 built here, with its SBAT section, signed with Meldra's Secure Boot key
+      ENROLL_THIS_KEY_IN_MOKMANAGER.cer   Meldra's certificate, picked in MokManager's "Enroll key from disk"
+
+    GRUB holds every module it needs (under Secure Boot it may not load more from disk) and starts only kernels
+    signed with a key shim trusts. Without Meldra's private key on this machine the package is not built."""
+    import hashlib
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from tools.secureboot import KEY, CERT, CERT_DER, sign
+    if not KEY.is_file():
+        raise RuntimeError(f"meldra-boot needs Meldra's Secure Boot key ({KEY}); see tools/secureboot.py")
+    boot = tomllib.loads(Path("sources.lock.toml").read_text(encoding="utf-8"))["boot"]
+    unit = work / pkg.name
+    unit.mkdir()
+    def fetched(entry: dict) -> Path:
+        path = cache / entry.get("file", Path(entry["url"]).name)
+        if not path.is_file():
+            import urllib.request
+            with urllib.request.urlopen(entry["url"], timeout=60) as response:
+                path.write_bytes(response.read())
+        if hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
+            raise RuntimeError(f"{path} does not match its pinned checksum")
+        return path
+    # shim: both Microsoft signatures, so it starts on PCs that trust only the 2011 or only the 2023 CA.
+    shim = deb_member(fetched(boot["shim_signed"]), "usr/lib/shim/shimx64.efi.signed", unit)
+    mokmanager = deb_member(fetched(boot["shim_helpers"]), "usr/lib/shim/mmx64.efi.signed", unit)
+    (unit / "shimx64.efi").write_bytes(shim)
+    for year in ("2011", "2023"):
+        pem = unit / f"microsoft-{year}.pem"
+        subprocess.run(["openssl", "x509", "-inform", "der", "-in", str(fetched(boot[f"microsoft_uefi_ca_{year}"])),
+                        "-out", str(pem)], check=True)
+        subprocess.run(["sbverify", "--cert", str(pem), str(unit / "shimx64.efi")], check=True, capture_output=True)
+    # GRUB from source, for UEFI only.
+    top = source(boot["grub"], cache, unit / "grub-source")
+    build_dir = unit / "grub-build"
+    build_dir.mkdir()
+    # GRUB's error messages carry __FILE__: map the build machine's paths away so none ships in the image.
+    prefix_maps = f"-ffile-prefix-map={top}=grub-{boot['grub']['version']} -ffile-prefix-map={build_dir}=build"
+    subprocess.run(["env", f"TARGET_CFLAGS=-Os {prefix_maps}", f"CFLAGS=-O2 {prefix_maps}",
+                    str(top / "configure"), "--with-platform=efi", "--target=x86_64", "--disable-werror",
+                    "--disable-nls", "--disable-grub-mkfont", "--disable-grub-mount", "--disable-device-mapper",
+                    "--disable-libzfs", "--disable-liblzma", "--disable-efiemu"], cwd=build_dir, check=True,
+                   stdout=subprocess.DEVNULL)
+    subprocess.run(["make", f"-j{os.environ.get('MELDRA_JOBS', '4')}"], cwd=build_dir, check=True,
+                   stdout=subprocess.DEVNULL)
+    version = boot["grub"]["version"]
+    sbat = unit / "sbat.csv"
+    # grub,5 is the generation shim 16.1 requires (its .sbatlevel); GRUB 2.14 has every fix that generation marks.
+    sbat.write_text("sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\n"
+                    f"grub,5,Free Software Foundation,grub,{version},https://www.gnu.org/software/grub/\n"
+                    f"grub.meldra,1,Meldra OS,grub,{version},https://github.com/XenoTechWorks/Meldra-OS\n")
+    early = unit / "early.cfg"
+    early.write_text(GRUB_EARLY_CONFIG)
+    grub = unit / "grubx64.efi"
+    subprocess.run([str(build_dir / "grub-mkimage"), "-d", str(build_dir / "grub-core"), "-O", "x86_64-efi",
+                    "-o", str(grub), "-p", "/EFI/Meldra", "--sbat", str(sbat), "-c", str(early), *GRUB_MODULES],
+                   check=True)
+    if str(Path.home()).encode() in grub.read_bytes() or str(unit).encode() in grub.read_bytes():
+        raise RuntimeError("grubx64.efi still contains a build-machine path")
+    sign(grub)
+    stage = unit / "package/root/usr/lib/meldra/boot"
+    stage.mkdir(parents=True)
+    shutil.copy2(unit / "shimx64.efi", stage / "BOOTX64.EFI")
+    (stage / "mmx64.efi").write_bytes(mokmanager)
+    shutil.copy2(grub, stage / "grubx64.efi")
+    shutil.copy2(CERT_DER, stage / "ENROLL_THIS_KEY_IN_MOKMANAGER.cer")
+    shutil.copy2(CERT, stage / "meldra-secureboot.crt")
+    build(manifest(unit / "package/root", pkg.name, OWNED[pkg.name], pkg.deps),
+          output / f"{pkg.name}-{OWNED[pkg.name]}.kiln")
 
 
 def wireless_regdb_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
@@ -2497,15 +2714,18 @@ PACKAGES = [
                  # Intel: iris (Gen8+) and crocus (Gen4-7) for OpenGL, anv (Gen9+) and hasvk (Gen7-8) for Vulkan.
                  # Their shaders are compiled by Mesa's own CLC (clang, LLVMSPIRVLib, SPIRV-Tools, all from CI).
                  "-Dgallium-drivers=llvmpipe,softpipe,virgl,radeonsi,zink,nouveau,iris,crocus",
-                 "-Dvulkan-drivers=amd,virtio,swrast,intel,intel_hasvk", "-Dmesa-clc=enabled", "-Dglx=dri", "-Degl=enabled", "-Dgbm=enabled",
+                 # NVIDIA: nouveau (OpenGL) and NVK (Vulkan; Rust, with GSP firmware on GTX 16/RTX cards).
+                 "-Dvulkan-drivers=amd,virtio,swrast,intel,intel_hasvk,nouveau", "-Dmesa-clc=enabled", "-Dglx=dri", "-Degl=enabled", "-Dgbm=enabled",
                  "-Dgles1=disabled", "-Dgles2=enabled", "-Dopengl=true", "-Dglvnd=disabled",
                  # AMD shaders still compile with Mesa's own ACO, not LLVM.
                  "-Dllvm=enabled", "-Dshared-llvm=enabled", "-Damd-use-llvm=false", "-Ddraw-use-llvm=true",
                  "-Dlibunwind=disabled", "-Dzstd=disabled", "-Dshader-cache=enabled", "-Dvalgrind=disabled",
                  "-Dbuild-tests=false", "-Dgallium-va=disabled", "-Dvideo-codecs=[]", "-Dintel-rt=disabled",
                  "-Dgallium-rusticl=false", "-Dteflon=false", "-Dmicrosoft-clc=disabled", "-Dvulkan-layers=[]",
-                 "-Dtools=[]", "-Dsysconfdir=/etc"),
+                 "-Dtools=[]", "-Dsysconfdir=/etc", "-Dlmsensors=disabled"),
         pattern="libgallium-*.so",
+        rust=True, bindgen=True,
+        wraps=("paste-1-rs", "rustc-hash-2-rs", "syn-2-rs", "proc-macro2-1-rs", "quote-1-rs", "unicode-ident-1-rs"),
     ),
     Package(
         "kmod", ("glibc",),
@@ -2638,6 +2858,10 @@ PACKAGES = [
             options=("-Dtests=disabled", "-Ddoc=disabled", "--buildtype=release", "-Db_ndebug=true")),
     # --- Drivers, firmware, Wi-Fi, audio ---
     Package("linux-firmware", (), kind="custom"),
+    Package("sof-firmware", (), kind="custom"),
+    Package("microcode", (), kind="custom"),
+    Package("meldra-boot", (), kind="custom"),
+    Package("meldra-hwreport", ("python",), kind="custom"),
     Package("wireless-regdb", (), kind="custom"),
     Package(
         # Rebuilt with kmod so it loads drivers (Wi-Fi, AMD GPU, audio) for the hardware it finds, and with blkid.
@@ -3735,9 +3959,27 @@ def meson_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path)
     if pkg.host_programs:
         host_program_wrappers(work, pkg.host_programs)
     original_source = desktop.source
+    if pkg.bindgen:
+        tool = Path("build/host-tools/bindgen/bin").resolve()
+        if not (tool / "bindgen").is_file():
+            raise RuntimeError("bindgen is missing: cargo install bindgen-cli --version "
+                               "<host_tools.bindgen_cli> --locked --root build/host-tools/bindgen")
+        if not (tool / "cbindgen").is_file():
+            raise RuntimeError("cbindgen is missing: cargo install cbindgen --version <host_tools.cbindgen> "
+                               "--locked --root build/host-tools/bindgen")
+        os.environ["PATH"] = f"{tool}:{os.environ['PATH']}"
+    if pkg.wraps:
+        def wrapped_source(lock_entry: dict, cache_dir: Path, destination: Path) -> Path:
+            top = original_source(lock_entry, cache_dir, destination)
+            fetch_wraps(top, pkg.wraps, cache_dir)
+            return top
+        desktop.source = wrapped_source
+        original_source_for_patches = wrapped_source
+    else:
+        original_source_for_patches = original_source
     if pkg.patches:
         def patched_source(lock_entry: dict, cache_dir: Path, destination: Path) -> Path:
-            top = original_source(lock_entry, cache_dir, destination)
+            top = original_source_for_patches(lock_entry, cache_dir, destination)
             for relative, before, after, old, new, why in pkg.patches:
                 apply_recorded_patch(top / relative, before, after, old, new, why)
             return top
@@ -3748,12 +3990,45 @@ def meson_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path)
         desktop.source = original_source
 
 
+def fetch_wraps(top: Path, names: tuple[str, ...], cache: Path) -> None:
+    """Put the archives of the named wrap-file subprojects in subprojects/packagecache, where an offline
+    (--wrap-mode=nodownload) setup uses them; each must match the source_hash its .wrap file pins."""
+    import configparser
+    import hashlib
+    import urllib.request
+    store = cache / "wraps"
+    store.mkdir(parents=True, exist_ok=True)
+    packagecache = top / "subprojects/packagecache"
+    packagecache.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        wrap = configparser.ConfigParser(interpolation=None)
+        wrap.read(top / "subprojects" / f"{name}.wrap", encoding="utf-8")
+        section = wrap["wrap-file"]
+        archive = store / section["source_filename"]
+        if not archive.is_file():
+            with urllib.request.urlopen(section["source_url"], timeout=60) as response:
+                archive.write_bytes(response.read())
+        if hashlib.sha256(archive.read_bytes()).hexdigest() != section["source_hash"]:
+            archive.unlink()
+            raise RuntimeError(f"{archive.name} does not match the hash in {name}.wrap")
+        shutil.copy2(archive, packagecache / archive.name)
+
+
 def _meson_build_inner(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
     original = desktop.cross_file
     if pkg.target_tools:
         desktop.cross_file = target_tool_wrappers(pkg)(desktop.cross_file)
     if pkg.rust:
-        desktop.cross_file = rust_cross_file(desktop.cross_file)
+        rust_file = rust_cross_file(desktop.cross_file)
+        def meson_rust_file(work: Path, sysroot: Path) -> Path:
+            # The sysroot settings rust_cross_file exports are for cargo; Meson takes the sysroot from the cross
+            # file, and in the environment they would also bend its lookups of build-machine tools
+            # (wayland-scanner) into the sysroot.
+            path = rust_file(work, sysroot)
+            for name in ("PKG_CONFIG_SYSROOT_DIR", "PKG_CONFIG_LIBDIR"):
+                os.environ.pop(name, None)
+            return path
+        desktop.cross_file = meson_rust_file
     if "llvm" in pkg.deps:
         desktop.cross_file = llvm_cross_file(desktop.cross_file)
     if pkg.introspect:
@@ -3908,7 +4183,7 @@ def main() -> int:
                 ensure_host_cargo_c(lock_data["host_tools"]["cargo_c"], args.cache)
             # Build-time-only Python modules (templating), from pinned wheels.
             wheel_paths = []
-            for tool in ("jinja2", "markupsafe", "docutils", "pyyaml"):
+            for tool in ("jinja2", "markupsafe", "docutils", "pyyaml", "mako"):
                 tool_work = work / f"host-{tool}"
                 tool_work.mkdir()
                 wheel_paths.append(str(python_wheel(lock_data["host_tools"][tool], args.cache, tool_work)))

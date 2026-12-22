@@ -42,6 +42,10 @@ UEFI_FIRMWARE = (
     ("/usr/share/edk2/x64/OVMF_CODE.4m.fd", "/usr/share/edk2/x64/OVMF_VARS.4m.fd"),
 )
 UEFI_VARS = STATE / "uefi-vars.fd"
+# Secure Boot: edk2 built with SMM and Secure Boot, and a variable store with Microsoft's keys enrolled (as on a
+# PC sold with Windows), made once with virt-firmware (pip install virt-firmware into build/host-tools).
+SECURE_CODE = ("/usr/share/qemu/edk2-x86_64-secure-code.fd", "/usr/share/edk2/x64/OVMF_CODE.secboot.4m.fd")
+VIRT_FW_VARS = Path("build/host-tools/virt-firmware/bin/virt-fw-vars")
 
 
 def on_host(command: str, check: bool = False) -> subprocess.CompletedProcess:
@@ -133,12 +137,26 @@ def start(args: argparse.Namespace) -> int:
         with disk.open("wb") as image:
             image.truncate(args.disk_size * 1024 ** 3)   # sparse: only written blocks use space
         print(f"created {args.disk} ({args.disk_size} GiB, sparse)")
+    if args.secure_boot:
+        args.uefi = True
     if args.uefi:
         STATE.mkdir(parents=True, exist_ok=True)
         uefi_code, uefi_vars_template = uefi_firmware()
+        if args.secure_boot:
+            uefi_code = next((c for c in SECURE_CODE if on_host(f"test -f {shlex.quote(c)}").returncode == 0), "")
+            if not uefi_code or not VIRT_FW_VARS.is_file():
+                print("--secure-boot needs edk2's Secure Boot firmware and virt-firmware in "
+                      "build/host-tools/virt-firmware", file=sys.stderr)
+                return 1
         if not UEFI_VARS.exists():
-            # A fresh copy of the variable-store template (QEMU's i386 one serves x86_64 too).
-            on_host(f"cp {shlex.quote(uefi_vars_template)} {shlex.quote(str(UEFI_VARS.resolve()))}", check=True)
+            if args.secure_boot:
+                # Microsoft's KEK and db (Windows and third-party UEFI CAs, 2011 and 2023), Secure Boot enforcing.
+                subprocess.run([str(VIRT_FW_VARS), "--input", uefi_vars_template, "--output", str(UEFI_VARS),
+                                "--enroll-microsoft", "--microsoft-db", "all", "--microsoft-kek", "all",
+                                "--secure-boot"], check=True, capture_output=True)
+            else:
+                # A fresh copy of the variable-store template (QEMU's i386 one serves x86_64 too).
+                on_host(f"cp {shlex.quote(uefi_vars_template)} {shlex.quote(str(UEFI_VARS.resolve()))}", check=True)
     needed_files = ((Path(args.iso),) if args.iso else () if args.boot_disk else
                     (Path(args.kernel),) if args.no_initrd else (Path(args.kernel), Path(args.initrd)))
     for needed in needed_files:
@@ -152,7 +170,9 @@ def start(args: argparse.Namespace) -> int:
     QEMU_LOG.write_text("")
     cwd = Path.cwd()
     qemu = [
-        "qemu-system-x86_64", "-machine", "q35,accel=kvm:tcg", "-cpu", "max",
+        "qemu-system-x86_64", "-machine", "q35,accel=kvm:tcg" + (",smm=on" if args.secure_boot else ""),
+        *(["-global", "driver=cfi.pflash01,property=secure,value=on"] if args.secure_boot else []),
+        "-cpu", "max",
         "-m", str(args.memory), "-smp", str(args.cpus),
         *(["-cdrom", args.iso, "-boot", "d"] if args.iso else
           [] if args.boot_disk else
@@ -309,6 +329,9 @@ def main() -> int:
     s.add_argument("--disk", help="attach this raw disk image as a virtio drive (created, sparse, if missing)")
     s.add_argument("--disk-size", type=int, default=16, help="size in GiB when --disk is created")
     s.add_argument("--uefi", action="store_true", help="boot with UEFI firmware (edk2) instead of BIOS")
+    s.add_argument("--secure-boot", action="store_true",
+                   help="UEFI with Secure Boot enforcing and Microsoft's keys, like a PC sold with Windows "
+                        "(delete build/vm/uefi-vars.fd when switching to or from it)")
     s.add_argument("--boot-disk", action="store_true", help="boot the --disk itself through UEFI (no -kernel)")
     s.add_argument("--no-initrd", action="store_true", help="boot -kernel without an initramfs (root from --disk)")
     s.add_argument("--iso", help="boot this ISO from a virtual CD (through its bootloader) instead of -kernel/-initrd")

@@ -1858,3 +1858,64 @@ version = "2026.12.03"
 url = "https://curl.se/ca/cacert-2026-12-03.pem"
 sha256 = "e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12"
 role = "Mozilla's root certificates (CA bundle) as extracted by curl.se: the system trust store for OpenSSL, GnuTLS and Python"
+
+# --- Secure Boot chain (tools/build_gnome_platform.py meldra-boot) ---
+# Firmware trusts Microsoft's UEFI CA; Debian's shim is signed by it and trusts keys the owner enrolls with
+# MokManager. Meldra's GRUB (built here from source, signed with Meldra's key) and kernel load through it.
+[boot.grub]
+version = "2.14"
+url = "https://ftp.gnu.org/gnu/grub/grub-2.14.tar.xz"
+sha256 = "bc8d3c73535b8838d8c8e2654d73edc4e6ae8c8acdb45d5df5dc9a1547446d43"
+role = "GRUB for x86_64-efi, the boot menu shim starts; grub-2.14.tar.xz.sig verified with gnu-keyring.gpg (Daniel Kiper, BE5C 2320 9ACD DACE B20D B0A2 8C81 89F1 988C 2166)"
+
+[boot.shim_signed]
+version = "16.1-2~deb13u1"
+url = "https://deb.debian.org/debian/pool/main/s/shim-signed/shim-signed_1.51~1+deb13u1+16.1-2~deb13u1_amd64.deb"
+sha256 = "3c802fa303c0e6bf126adee74028d1042e3120360d159c2c05181dc9b2f61005"
+role = "Debian 13's shimx64.efi; the build checks it carries Microsoft UEFI CA 2011 and 2023 signatures (sbverify)"
+
+[boot.shim_helpers]
+version = "16.1+2~deb13u1"
+url = "https://deb.debian.org/debian/pool/main/s/shim-helpers-amd64-signed/shim-helpers-amd64-signed_1+16.1+2~deb13u1_amd64.deb"
+sha256 = "7e950d75d5a40ecc0a99f727452ce35780b47a04d9a2cc3b1ff7c2bb316c033e"
+role = "MokManager (mmx64.efi), signed by Debian's key that shim trusts; the screen that enrolls Meldra's key"
+
+[boot.microsoft_uefi_ca_2011]
+version = "2011"
+url = "https://www.microsoft.com/pkiops/certs/MicCorUEFCA2011_2011-06-27.crt"
+sha256 = "48e99b991f57fc52f76149599bff0a58c47154229b9f8d603ac40d3500248507"
+role = "Microsoft Corporation UEFI CA 2011 (DER): what shim's signature is checked against"
+
+[boot.microsoft_uefi_ca_2023]
+version = "2023"
+url = "https://www.microsoft.com/pkiops/certs/Microsoft%20UEFI%20CA%202023.crt"
+file = "microsoft-uefi-ca-2023.crt"
+sha256 = "f6124e34125bee3fe6d79a574eaa7b91c0e7bd9d929c1a321178efd611dad901"
+role = "Microsoft UEFI CA 2023 (DER): newer PCs trust only this one"
+
+[gnome.microcode]
+version = "20261110"
+url = "https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files/archive/refs/tags/microcode-20261110.tar.gz"
+file = "intel-microcode-20261110.tar.gz"
+sha256 = "989a5cd345808babee491da69ed80ae5741697bc87743a71d0ba611f3fd6afa5"
+role = "Intel CPU microcode, loaded early from /boot/ucode.img (AMD's comes from linux-firmware)"
+
+[gnome.sof_firmware]
+version = "2026.09.2"
+url = "https://github.com/thesofproject/sof-bin/releases/download/v2026.09.2/sof-bin-2026.09.2.tar.gz"
+sha256 = "5f7bc30b2b5c1e6b0da55a33fc44e2b7f56ae9b06952edcde614f51ef6b943e1"
+role = "Sound Open Firmware: Intel laptop audio DSP firmware and topologies (speakers, digital microphones)"
+
+[host_tools.bindgen_cli]
+version = "0.73.2"
+role = "bindgen for Mesa's NVK (Rust bindings to Mesa's C headers); cargo install --locked checks every crate's checksum. Build-time only"
+
+[host_tools.mako]
+version = "1.4.3"
+url = "https://files.pythonhosted.org/packages/6d/a0/053d6af3e8f871e0073b4a36732d9e65be77a72e5434c31b94f6af78a6bb/mako-1.4.3-py3-none-any.whl"
+sha256 = "723296007c870bfd6b3f0c3230dba7198096e5269297ebf5e4eff9e7ffa39d4f"
+role = "Mesa's code generators (templating), build-time only"
+
+[host_tools.cbindgen]
+version = "0.29.4"
+role = "cbindgen for Mesa's NVK (C headers for its Rust image layout library); cargo install --locked, build-time only"

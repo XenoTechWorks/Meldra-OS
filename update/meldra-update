@@ -195,8 +195,42 @@ def refresh_caches() -> None:
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def replace_file(source: Path, target: Path) -> None:
+    """Copy so that a power cut leaves either the old file or the new one, never half of one."""
+    shutil.copy2(source, target.with_name(target.name + ".new"))
+    os.replace(target.with_name(target.name + ".new"), target)
+
+
+def copy_boot_files(esp: Path, fallback_loader: bool) -> None:
+    meldra = esp / "EFI/Meldra"
+    meldra.mkdir(parents=True, exist_ok=True)
+    kernel = Path("/boot/vmlinuz")
+    if not (meldra / "grubx64.efi").is_file():
+        # Systems installed before the Secure Boot chain: firmware starts the kernel itself.
+        replace_file(kernel, meldra / "meldra.efi")
+        replace_file(Path("/usr/lib/meldra/crypt-root-initramfs.img"), meldra / "initrd.img")
+        if fallback_loader and (esp / "EFI/BOOT").is_dir():
+            replace_file(kernel, esp / "EFI/BOOT/BOOTX64.EFI")
+        return
+    # The kernel that started this system stays as GRUB's "previous kernel" entry until the next kernel update.
+    current = meldra / "vmlinuz"
+    if current.is_file() and current.read_bytes() != kernel.read_bytes():
+        replace_file(current, meldra / "vmlinuz.old")
+    replace_file(kernel, current)
+    for source, name in ((Path("/usr/lib/meldra/crypt-root-initramfs.img"), "initrd.img"),
+                         (Path("/boot/ucode.img"), "ucode.img")):
+        if source.is_file():
+            replace_file(source, meldra / name)
+    boot = Path("/usr/lib/meldra/boot")
+    for source, name in (("BOOTX64.EFI", "shimx64.efi"), ("mmx64.efi", "mmx64.efi"), ("grubx64.efi", "grubx64.efi")):
+        if (boot / source).is_file():
+            replace_file(boot / source, meldra / name)
+            if fallback_loader and (esp / "EFI/BOOT").is_dir():
+                replace_file(boot / source, esp / "EFI/BOOT" / source)
+
+
 def update_boot_files() -> None:
-    """Copy the kernel and the early-boot image to the EFI system partition the installer recorded."""
+    """Copy the kernel, early-boot images and boot chain to the EFI system partition the installer recorded."""
     if not BOOT_CONFIG.is_file():
         say(f"a new kernel is installed, but {BOOT_CONFIG} does not say where the EFI system partition is; "
             "copy /boot/vmlinuz to it yourself")
@@ -213,20 +247,11 @@ def update_boot_files() -> None:
     with tempfile.TemporaryDirectory(prefix="meldra-esp-") as mountpoint:
         subprocess.run(["mount", "-t", "vfat", str(device), mountpoint], check=True)
         try:
-            target = Path(mountpoint) / "EFI/Meldra"
-            target.mkdir(parents=True, exist_ok=True)
-            for source, name in ((Path("/boot/vmlinuz"), "meldra.efi"),
-                                 (Path("/usr/lib/meldra/crypt-root-initramfs.img"), "initrd.img")):
-                if source.is_file():
-                    shutil.copy2(source, target / (name + ".new"))
-                    os.replace(target / (name + ".new"), target / name)
-            fallback = Path(mountpoint) / "EFI/BOOT/BOOTX64.EFI"
-            if settings.get("fallback_loader") == "yes" and fallback.parent.is_dir():
-                shutil.copy2("/boot/vmlinuz", fallback)
+            copy_boot_files(Path(mountpoint), settings.get("fallback_loader") == "yes")
             subprocess.run(["sync"])
         finally:
             subprocess.run(["umount", mountpoint])
-    say("the new kernel is in place; it starts at the next restart")
+    say("the new boot files are in place; they start at the next restart")
 
 
 def apply(index: dict, names: list[str], url: str) -> None:
@@ -251,7 +276,7 @@ def apply(index: dict, names: list[str], url: str) -> None:
                 say(line.strip())
         except PackageError as error:
             raise UpdateError(f"{name}: {error}") from error
-        boot_changed |= name in ("linux", "meldra-crypt-initramfs")
+        boot_changed |= name in ("linux", "meldra-crypt-initramfs", "meldra-boot", "microcode")
     refresh_caches()
     if boot_changed:
         update_boot_files()

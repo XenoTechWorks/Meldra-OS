@@ -2,8 +2,17 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Build a bootable Meldra live ISO with GRUB.
 
-With grub-mkrescue and xorriso the ISO boots on BIOS and UEFI. Without xorriso it falls back to grub-mkimage and
-mkisofs, which produces a BIOS-only ISO (said so when it happens).
+The ISO boots on BIOS and on UEFI with or without Secure Boot, from a DVD or written to a USB stick as it is:
+
+  UEFI   an EFI system partition image (also El Torito's UEFI entry) holding Debian's Microsoft-signed shim as
+         EFI/BOOT/BOOTX64.EFI, MokManager, Meldra's signed GRUB, and Meldra's certificate to enroll
+         (all from the meldra-boot package in the root); GRUB starts the signed kernel
+  BIOS   a GRUB core image made from the build machine's i386-pc modules (needs no signature)
+
+Both GRUBs find the medium by /boot/grub/meldra-medium and read /boot/grub/grub.cfg. CPU microcode
+(/boot/ucode.img from the microcode package) is loaded in front of the initramfs.
+
+Needs xorriso, mtools (mformat, mcopy) and GRUB's i386-pc modules on the build machine.
 
 Two layouts:
   --rootfs DIR      (live layout, the default for releases) the root is packed as a zstd squashfs at
@@ -27,45 +36,77 @@ import tempfile
 import tomllib
 
 
-GRUB_CFG = """set timeout=3
+GRUB_CFG = """set timeout=5
 set default=0
 
-menuentry 'Meldra OS {title} preview' {{
+menuentry 'Meldra OS {title}' {{
     linux /boot/bzImage console=tty0 console=ttyS0 rdinit=/init panic=1
-    initrd /boot/{initrd}
+    initrd {initrds}
 }}
 """
 LIVE_EXTRA_ENTRY = """
-menuentry 'Meldra OS {title} preview (copy to RAM: the medium can be removed)' {{
+menuentry 'Meldra OS {title} (copy to RAM: the medium can be removed)' {{
     linux /boot/bzImage console=tty0 console=ttyS0 rdinit=/init panic=1 meldra.toram
-    initrd /boot/{initrd}
+    initrd {initrds}
 }}
+"""
+FIRMWARE_ENTRY = """
+if [ "$grub_platform" = "efi" ]; then
+    menuentry 'Firmware settings' {
+        fwsetup
+    }
+fi
+"""
+BIOS_MODULES = ("biosdisk", "iso9660", "part_gpt", "part_msdos", "fat", "normal", "linux", "search",
+                "search_fs_file", "configfile", "echo", "test", "gzio", "minicmd", "all_video", "serial", "terminal")
+BIOS_EARLY = """search --no-floppy --set=root --file /boot/grub/meldra-medium
+set prefix=($root)/boot/grub
+configfile ($root)/boot/grub/grub.cfg
 """
 HOST_SQUASHFS = Path("build/host-tools/squashfs")
 LIVE_APPLETS = ("sh", "mount", "umount", "mkdir", "sleep", "cat", "cp", "grep", "echo", "switch_root", "losetup")
 TITLES = {"gnome": "GNOME", "budgie": "Budgie", "cosmic": "COSMIC"}
 
 
-def build_bios_iso(tree: Path, output: Path, label: str) -> None:
-    """Fallback for hosts with mkisofs but no xorriso."""
-    mkimage, mkisofs = shutil.which("grub-mkimage"), shutil.which("mkisofs")
+def efi_image(boot: Path, path: Path) -> None:
+    """A FAT image with the Secure Boot chain: firmware starts EFI/BOOT/BOOTX64.EFI (shim), which starts
+    grubx64.efi beside it, or MokManager when GRUB's signature is not trusted yet."""
+    files = ("BOOTX64.EFI", "mmx64.efi", "grubx64.efi", "ENROLL_THIS_KEY_IN_MOKMANAGER.cer")
+    for name in files:
+        if not (boot / name).is_file():
+            raise RuntimeError(f"{boot / name} is missing: the root needs the meldra-boot package")
+    size_kib = sum((boot / name).stat().st_size for name in files) // 1024 + 1024
+    subprocess.run(["truncate", "-s", f"{size_kib}K", str(path)], check=True)
+    subprocess.run(["mformat", "-i", str(path), "-v", "MELDRA_EFI", "::"], check=True)
+    subprocess.run(["mmd", "-i", str(path), "::/EFI", "::/EFI/BOOT"], check=True)
+    for name in files[:3]:
+        subprocess.run(["mcopy", "-i", str(path), str(boot / name), f"::/EFI/BOOT/{name}"], check=True)
+    subprocess.run(["mcopy", "-i", str(path), str(boot / files[3]), f"::/{files[3]}"], check=True)
+
+
+def bios_core(tree: Path) -> None:
     modules = Path("/usr/lib/grub/i386-pc")
-    if not mkimage or not mkisofs or not modules.is_dir():
-        raise RuntimeError("need xorriso, or grub-mkimage + mkisofs + GRUB i386-pc modules")
-    boot = tree / "boot/grub/i386-pc"
-    boot.mkdir(parents=True)
-    core = boot / "core.img"
-    subprocess.run([mkimage, "-O", "i386-pc", "-p", "/boot/grub", "-o", str(core),
-                    "biosdisk", "iso9660", "normal", "linux", "configfile", "search", "search_fs_file"], check=True)
-    eltorito = boot / "eltorito.img"
-    eltorito.write_bytes((modules / "cdboot.img").read_bytes() + core.read_bytes())
-    subprocess.run([mkisofs, "-R", "-V", label, "-o", str(output),
-                    "-b", "boot/grub/i386-pc/eltorito.img", "-no-emul-boot",
-                    "-boot-load-size", "4", "-boot-info-table", str(tree)], check=True)
-    hybrid = modules / "boot_hybrid.img"
-    if hybrid.is_file():
-        with output.open("r+b") as image:
-            image.write(hybrid.read_bytes())
+    if not (modules / "cdboot.img").is_file():
+        raise RuntimeError("GRUB's i386-pc modules are missing (/usr/lib/grub/i386-pc): install grub")
+    target = tree / "boot/grub/i386-pc"
+    target.mkdir(parents=True)
+    with tempfile.NamedTemporaryFile("w", suffix=".cfg") as early:
+        early.write(BIOS_EARLY)
+        early.flush()
+        subprocess.run(["grub-mkimage", "-O", "i386-pc-eltorito", "-d", str(modules), "-p", "/boot/grub",
+                        "-c", early.name, "-o", str(target / "eltorito.img"), *BIOS_MODULES], check=True)
+
+
+def make_iso(tree: Path, efi: Path, output: Path, label: str) -> None:
+    subprocess.run([
+        "xorriso", "-as", "mkisofs", "-iso-level", "3", "-full-iso9660-filenames", "-joliet", "-rational-rock",
+        "-volid", label, "-partition_offset", "16",
+        "--grub2-mbr", "/usr/lib/grub/i386-pc/boot_hybrid.img", "--mbr-force-bootable",
+        "-append_partition", "2", "C12A7328-F81F-11D2-BA4B-00A0C93EC93B", str(efi), "-appended_part_as_gpt",
+        "-eltorito-boot", "boot/grub/i386-pc/eltorito.img", "-no-emul-boot", "-boot-load-size", "4",
+        "-boot-info-table", "--grub2-boot-info",
+        "-eltorito-alt-boot", "-e", "--interval:appended_partition_2:all::", "-no-emul-boot",
+        "-output", str(output), str(tree)], check=True, stderr=subprocess.DEVNULL)
 
 
 def ensure_mksquashfs() -> Path:
@@ -140,29 +181,44 @@ def main() -> int:
     for artifact in (args.kernel, *([args.initramfs] if args.initramfs else [])):
         if not artifact.is_file():
             parser.error(f"missing artifact: {artifact}")
-    grub = shutil.which("grub-mkrescue")
+    for tool in ("xorriso", "mformat", "mcopy", "grub-mkimage"):
+        if not shutil.which(tool):
+            parser.error(f"{tool} is required")
+    boot_root = args.rootfs if args.rootfs else Path(f"build/rootfs-{args.desktop}")
+    boot = boot_root / "usr/lib/meldra/boot"
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="meldra-iso-") as temporary:
         tree = Path(temporary)
         (tree / "boot/grub").mkdir(parents=True)
         shutil.copy2(args.kernel, tree / "boot/bzImage")
         title = TITLES[args.desktop]
+        initrds = []
+        if (boot_root / "boot/ucode.img").is_file():
+            shutil.copy2(boot_root / "boot/ucode.img", tree / "boot/ucode.img")
+            initrds.append("/boot/ucode.img")
         if args.rootfs:
             initrd = "meldra-live-initramfs.cpio.gz"
             image_id = live_tree(args.rootfs, tree)
             live_initramfs(args.rootfs, image_id, tree / "boot" / initrd)
-            grub_cfg = GRUB_CFG.format(title=title, initrd=initrd) + LIVE_EXTRA_ENTRY.format(title=title, initrd=initrd)
+            initrds.append(f"/boot/{initrd}")
+            grub_cfg = GRUB_CFG.format(title=title, initrds=" ".join(initrds)) + \
+                LIVE_EXTRA_ENTRY.format(title=title, initrds=" ".join(initrds))
         else:
             initrd = f"meldra-{args.desktop}-initramfs.cpio.gz"
             shutil.copy2(args.initramfs, tree / "boot" / initrd)
-            grub_cfg = GRUB_CFG.format(title=title, initrd=initrd)
-        (tree / "boot/grub/grub.cfg").write_text(grub_cfg, encoding="utf-8")
-        output = args.output.resolve()
-        if grub and shutil.which("xorriso"):
-            subprocess.run([grub, "-o", str(output), str(tree)], check=True)
-        else:
-            build_bios_iso(tree, output, f"MELDRA_{TITLES[args.desktop].upper()}")
-            print("note: xorriso not found; this ISO boots on BIOS only, not UEFI")
+            initrds.append(f"/boot/{initrd}")
+            grub_cfg = GRUB_CFG.format(title=title, initrds=" ".join(initrds))
+        (tree / "boot/grub/grub.cfg").write_text(grub_cfg + FIRMWARE_ENTRY, encoding="utf-8")
+        (tree / "boot/grub/meldra-medium").write_text("Meldra OS boot medium\n", encoding="utf-8")
+        # On the ISO itself too, for people who enroll the key from Linux (mokutil --import) or read the docs.
+        shutil.copy2(boot / "ENROLL_THIS_KEY_IN_MOKMANAGER.cer", tree / "ENROLL_THIS_KEY_IN_MOKMANAGER.cer")
+        bios_core(tree)
+        efi = Path(temporary + "-efi.img")
+        try:
+            efi_image(boot, efi)
+            make_iso(tree, efi, args.output.resolve(), f"MELDRA_{TITLES[args.desktop].upper()}")
+        finally:
+            efi.unlink(missing_ok=True)
     print(f"built bootable ISO: {args.output} ({args.output.stat().st_size} bytes)")
     return 0
 

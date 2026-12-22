@@ -288,6 +288,17 @@ static gboolean on_power(void) {
 
 static gboolean any_disk(void);
 
+// The firmware's SecureBoot variable: four attribute bytes, then 1 when Secure Boot is enforcing.
+static gboolean secure_boot_on(void) {
+    char *data = NULL;
+    gsize length = 0;
+    gboolean on = g_file_get_contents(
+        "/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c", &data, &length, NULL) &&
+        length >= 5 && data[4] == 1;
+    g_free(data);
+    return on;
+}
+
 static void fill_checks(Installer *app) {
     GtkWidget *child;
     while ((child = gtk_widget_get_first_child(app->checks))) gtk_box_remove(GTK_BOX(app->checks), child);
@@ -299,7 +310,7 @@ static void fill_checks(Installer *app) {
     gtk_box_append(GTK_BOX(app->checks), check_row(
         uefi ? "The computer started in UEFI mode"
              : "The computer started in legacy BIOS mode. Meldra needs UEFI mode: restart, open the firmware "
-               "settings, turn UEFI on (and Secure Boot off), and start the live system again.", uefi, TRUE));
+               "settings, turn UEFI on, and start the live system again.", uefi, TRUE));
     gtk_box_append(GTK_BOX(app->checks), check_row(
         disk ? "There is a disk of at least 8 GB" : "No disk of at least 8 GB was found", disk, TRUE));
     gtk_box_append(GTK_BOX(app->checks), check_row(memory_line, memory >= 1900ULL * 1024 * 1024, FALSE));
@@ -308,8 +319,9 @@ static void fill_checks(Installer *app) {
                    : "The computer is running on battery: plug it in so it does not stop halfway", on_power(),
         FALSE));
     gtk_box_append(GTK_BOX(app->checks), check_row(
-        "Secure Boot must be off: Meldra's kernel is not signed for it (check the firmware settings)", FALSE,
-        FALSE));
+        secure_boot_on() ? "Secure Boot is on, and Meldra's key is enrolled: the installed system starts with it"
+                         : "Secure Boot is off (Meldra also starts with it on, once its key is enrolled)",
+        TRUE, FALSE));
     gtk_widget_set_sensitive(app->welcome_next, uefi && disk);
     g_free(memory_text);
     g_free(memory_line);
@@ -901,8 +913,7 @@ static void finished(Installer *app, gboolean ok, const char *why) {
         set_heading(app->done_title, "Meldra is installed");
         gtk_label_set_text(GTK_LABEL(app->done_text),
                            "Restart the computer and remove the installation media when it turns off. If Meldra "
-                           "does not start, choose \"Meldra OS\" in the firmware's boot menu, and check that "
-                           "Secure Boot is off.");
+                           "does not start, choose \"Meldra OS\" in the firmware's boot menu.");
     } else {
         set_heading(app->done_title, "Installation failed");
         char *text = g_strdup_printf("%s\n\nThe details are below. Nothing outside the chosen %s was changed.",

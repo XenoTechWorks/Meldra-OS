@@ -11,11 +11,14 @@
 # DISK is a whole disk such as /dev/nvme0n1, /dev/sda or /dev/vda. In the default mode everything on it is erased
 # and the disk gets a GPT label with two partitions:
 #
-#   1  512 MiB  EFI system partition (FAT32, label MELDRA-ESP)  holds the kernel as \EFI\BOOT\BOOTX64.EFI
+#   1  512 MiB  EFI system partition (FAT32, label MELDRA-ESP)  the boot chain and the kernel, in \EFI\Meldra
 #   2  rest     Meldra root (ext4, partition name meldra-root)  the installed system
 #
 # With --alongside, the caller instead supplies existing ESP and root partitions; only the selected root is
-# formatted. The kernel boots through its EFI stub and a Meldra firmware entry. Secure Boot must be off.
+# formatted. Firmware starts shim (signed by Microsoft), shim starts Meldra's signed GRUB, and GRUB the signed
+# kernel, so Secure Boot may be on once Meldra's key is enrolled (as it is when the live system started with
+# Secure Boot on). A "Meldra OS" firmware entry points at \EFI\Meldra\shimx64.efi; erase installs also get the
+# removable-media fallback \EFI\BOOT\BOOTX64.EFI.
 #
 # Without --yes the disk name must be typed back to confirm. The password is read from --password-file (one
 # line) or asked for on the terminal; without either, the account has no password until one is set. The disk
@@ -324,36 +327,66 @@ if [ "$swap" -gt 0 ]; then
     printf 'command=/bin/busybox swapon /swapfile\nrespawn=no\n' > "$services/03-swap.service"
 fi
 
-say "step 5/6: installing the kernel to the EFI system partition"
+say "step 5/6: installing the boot loader and kernel to the EFI system partition"
 mkdir -p "$target/boot/efi"
 mount -t vfat "$esp" "$target/boot/efi"
-mkdir -p "$target/boot/efi/EFI/Meldra"
-cp /boot/vmlinuz "$target/boot/efi/EFI/Meldra/meldra.efi"
-cp /usr/lib/meldra/crypt-root-initramfs.img "$target/boot/efi/EFI/Meldra/initrd.img"
-# A fresh unencrypted disk remains bootable through the standard removable-media path even on firmware that
-# refuses variable updates. Alongside installs never overwrite another OS's fallback loader.
-if [ "$mode" = erase ] && [ "$encrypt" != yes ]; then
+boot=/usr/lib/meldra/boot
+for file in "$boot/BOOTX64.EFI" "$boot/mmx64.efi" "$boot/grubx64.efi" /boot/vmlinuz /boot/ucode.img \
+        /usr/lib/meldra/crypt-root-initramfs.img; do
+    [ -f "$file" ] || die "$file is missing from the live system"
+done
+efi="$target/boot/efi/EFI/Meldra"
+mkdir -p "$efi"
+cp "$boot/BOOTX64.EFI" "$efi/shimx64.efi"
+cp "$boot/mmx64.efi" "$boot/grubx64.efi" "$boot/ENROLL_THIS_KEY_IN_MOKMANAGER.cer" "$efi/"
+cp /boot/vmlinuz "$efi/vmlinuz"
+cp /boot/ucode.img "$efi/ucode.img"
+cp /usr/lib/meldra/crypt-root-initramfs.img "$efi/initrd.img"
+rm -f "$efi/meldra.efi"
+kernel_options='rdinit=/init root=PARTLABEL=meldra-root rootfstype=ext4 rootwait rw init=/sbin/hearth console=tty0 console=ttyS0,115200'
+# GRUB reads this from beside itself; the kernel files are always in \EFI\Meldra on the same partition.
+cat > "$efi/grub.cfg" <<EOF
+set default=0
+set timeout_style=hidden
+set timeout=1
+
+menuentry 'Meldra OS' {
+    linux /EFI/Meldra/vmlinuz $kernel_options
+    initrd /EFI/Meldra/ucode.img /EFI/Meldra/initrd.img
+}
+if [ -f /EFI/Meldra/vmlinuz.old ]; then
+    menuentry 'Meldra OS (previous kernel)' {
+        linux /EFI/Meldra/vmlinuz.old $kernel_options
+        initrd /EFI/Meldra/ucode.img /EFI/Meldra/initrd.img
+    }
+fi
+menuentry 'Firmware settings' {
+    fwsetup
+}
+EOF
+# A fresh disk stays bootable through the standard removable-media path even on firmware that forgets or refuses
+# boot entries. Alongside installs never overwrite another system's fallback loader.
+fallback_loader=no
+if [ "$mode" = erase ]; then
+    fallback_loader=yes
     mkdir -p "$target/boot/efi/EFI/BOOT"
-    cp /boot/vmlinuz "$target/boot/efi/EFI/BOOT/BOOTX64.EFI"
+    cp "$boot/BOOTX64.EFI" "$boot/mmx64.efi" "$boot/grubx64.efi" "$efi/grub.cfg" "$target/boot/efi/EFI/BOOT/"
 fi
 
-boot_options='initrd=\EFI\Meldra\initrd.img rdinit=/init root=PARTLABEL=meldra-root rootfstype=ext4 rootwait rw init=/sbin/hearth console=tty0 console=ttyS0,115200'
-if [ -d /sys/firmware/efi ]; then
-    if ! grep -q ' /sys/firmware/efi/efivars ' /proc/mounts; then
-        mount -t efivarfs efivarfs /sys/firmware/efi/efivars
-    fi
-    esp_partno=$(cat "/sys/class/block/${esp##*/}/partition")
-    efibootmgr --create --disk "$disk" --part "$esp_partno" --label "Meldra OS" \
-        --loader '\EFI\Meldra\meldra.efi' --unicode "$boot_options" || \
-        [ "$encrypt" != yes ] || die "could not register the encrypted Meldra boot entry"
-elif [ "$encrypt" = yes ]; then
-    die "cannot register the encrypted Meldra boot entry outside UEFI mode"
+if ! grep -q ' /sys/firmware/efi/efivars ' /proc/mounts; then
+    mount -t efivarfs efivarfs /sys/firmware/efi/efivars
 fi
+esp_partno=$(cat "/sys/class/block/${esp##*/}/partition")
+# Replace an entry an earlier Meldra install left, rather than piling them up.
+efibootmgr 2>/dev/null | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\)\*\{0,1\} Meldra OS.*/\1/p' | while read -r number; do
+    efibootmgr --bootnum "$number" --delete-bootnum >/dev/null 2>&1 || true
+done
+efibootmgr --create --disk "$disk" --part "$esp_partno" --label "Meldra OS" \
+    --loader '\EFI\Meldra\shimx64.efi' >/dev/null || \
+    [ "$fallback_loader" = yes ] || die "could not register the Meldra boot entry, and an alongside install has no fallback"
 
 # Where meldra-update puts a new kernel: the EFI system partition, by its partition UUID.
 esp_partuuid=$(blkid -s PARTUUID -o value "$esp" 2>/dev/null || true)
-fallback_loader=no
-[ "$mode" = erase ] && [ "$encrypt" != yes ] && fallback_loader=yes
 printf 'esp_partuuid=%s\nfallback_loader=%s\n' "$esp_partuuid" "$fallback_loader" > "$target/etc/meldra/boot.conf"
 
 say "step 6/6: writing everything to disk"

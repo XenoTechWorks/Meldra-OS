@@ -38,6 +38,15 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
 - [x] A full step-by-step installer (keyboard, time zone, erase or alongside, encryption, swap, account, summary).
   - [ ] Update `tools/install_gui_smoke.py` for the new installer window.
 - [ ] Fonts for Chinese, Japanese and Korean (Firefox shows boxes for them).
+- [x] Secure Boot: shim (Microsoft-signed) → signed GRUB 2.14 → signed kernel → signed modules, on the ISO and on
+  installed systems (`docs/secure-boot.md`). Checked in QEMU with Microsoft's keys.
+  - [ ] Signed unified kernel images, so the initramfs and kernel command line are covered too.
+- [x] Real-hardware readiness: microcode, laptop drivers (I2C touchpads, battery, backlight, vendor extras), Intel
+  SOF audio, Intel VMD, NVIDIA GSP firmware and NVK, `meldra-hwreport` and `docs/hardware-testing.md`.
+  - [ ] Test on physical machines: Intel and AMD laptops, an NVIDIA desktop.
+  - [ ] Intel IPU6/IPU7 cameras, fingerprint readers.
+- [ ] Keep build-machine paths out of packages (`-ffile-prefix-map`, Rust `--remap-path-prefix`): 76 files in the
+  COSMIC image still carry them. GRUB and the kernel are already clean.
 
 ### M1 — Accessibility, website, login, boot output
 

@@ -30,7 +30,10 @@ python3 tools/meldra_vm.py start --iso build/meldra-cosmic.iso --uefi --memory 2
 ```
 
 The live system logs in automatically. **Install Meldra** (in the app menu or launcher) puts it on a disk; the
-computer must start in UEFI mode with Secure Boot off. About 2 GB of memory is enough for any desktop.
+computer must start in UEFI mode. About 2 GB of memory is enough for any desktop.
+
+The ISO also works written to a USB stick, on UEFI (with or without Secure Boot) and on legacy BIOS. To try
+Meldra on a real computer and report what works, see [docs/hardware-testing.md](docs/hardware-testing.md).
 
 ## Three desktops, one system
 
@@ -75,8 +78,19 @@ Working, checked in QEMU:
 - **Apps:** GNOME Settings, Console (bash with GNU coreutils, grep, sed, findutils, gawk, less, procps, and
   fastfetch with the Meldra logo), Files and Text Editor on GNOME and Budgie; COSMIC's own apps on COSMIC; Firefox
   everywhere.
-- **GPU acceleration:** Mesa 26 with virgl (QEMU 3D), radeonsi and RADV for AMD (compiled with ACO, no LLVM),
-  nouveau and zink. Intel (iris) needs LLVM/clang at build time and comes later.
+- **GPU acceleration:** Mesa 26:
+  - Intel: iris and crocus (OpenGL), ANV and hasvk (Vulkan).
+  - AMD: radeonsi and RADV (ACO).
+  - NVIDIA: nouveau (OpenGL) and NVK (Vulkan), with the GSP firmware GTX 16 and RTX cards need.
+  - Also zink, plus virgl in QEMU.
+- **Real-hardware support:**
+  - CPU microcode (Intel and AMD) loaded at every start.
+  - Laptop touchpads on I2C, batteries, backlight, and vendor extras (ThinkPad, ASUS, Dell, HP, Lenovo and
+    more).
+  - Intel SOF audio and Cirrus amplifiers; NVMe behind Intel VMD.
+  - USB-C, Thunderbolt, webcams, and Bluetooth and Wi-Fi firmware for the common chips.
+  - All of this is built and installed, but not yet tested on physical machines (see
+    [docs/hardware-testing.md](docs/hardware-testing.md)).
 - **Networking:** NetworkManager with wpa_supplicant (WPA2/WPA3), and a system certificate store (Mozilla's root
   certificates) for HTTPS. Wi-Fi was tested with simulated radios; real Wi-Fi cards are untested.
 - **Audio:** PipeWire, WirePlumber and pipewire-pulse.
@@ -114,13 +128,26 @@ The live system's **Install Meldra** app is a seven-step installer:
 </p>
 
 Installed systems start at Meldra's login screen (`desktop/meldra-greeter.c`, GTK 4, run by greetd in the cage
-kiosk compositor). Secure Boot must be off; encrypted systems ask for their disk password at startup. The
+kiosk compositor). Encrypted systems ask for their disk password at startup. The
 `meldra-install` command does the same from a shell (`meldra-install --help`).
 
 Checked in QEMU: the graphical installer from COSMIC's launcher onto a blank disk (German layout, Europe/Berlin,
 a 4 GB swap file), then booting the disk and logging in with the password typed in the German layout.
 `tools/install_smoke.py` and `tools/install_storage_smoke.py` cover plain, encrypted, alongside and
 encrypted-alongside installs.
+
+## Secure Boot
+
+Meldra starts with Secure Boot on. The firmware starts Debian's shim, which Microsoft signed; the build checks
+both of Microsoft's UEFI CAs, 2011 and 2023. Shim starts Meldra's GRUB, built from source with an SBAT section and
+signed with Meldra's key. GRUB starts the signed kernel, and the kernel loads only signed modules. On first use
+you enroll Meldra's key once in MokManager, a blue screen that shim shows, choosing "Enroll key from disk". The
+ISO and installed systems use the same chain. See [docs/secure-boot.md](docs/secure-boot.md).
+
+Checked in QEMU with Secure Boot enforcing and Microsoft's keys, as on a PC sold with Windows:
+- The live ISO started after the key was enrolled.
+- The installed system started through its "Meldra OS" firmware entry.
+- An unsigned kernel was refused.
 
 ## Updates
 
@@ -147,7 +174,9 @@ copied to the EFI system partition. See [docs/updates.md](docs/updates.md) for p
 | Init system | Running | Hearth service supervisor as PID 1 |
 | Package manager | Tested | Kiln: install, upgrade and remove, with dependency and path-safety checks |
 | Updates | Working in QEMU | `meldra-update`: signed index, rollback protection, kernel to the ESP |
-| Graphics | Accelerated | Mesa 26: virgl, radeonsi/RADV (ACO), nouveau, zink; Intel later |
+| Graphics | Accelerated | Mesa 26: Intel (iris, ANV), AMD (radeonsi, RADV), NVIDIA (nouveau, NVK), zink, virgl |
+| Secure Boot | Working in QEMU | shim (Microsoft-signed) → signed GRUB 2.14 → signed kernel → signed modules |
+| Real hardware | Ready to test | Microcode, laptop drivers, SOF audio, NVIDIA GSP firmware; `meldra-hwreport` |
 | Desktops | Usable preview | GNOME 50, Budgie 10.10, COSMIC epoch 1.12.0 |
 | Web | Working | Firefox 162, system CA certificates |
 | Install and login | Working in QEMU | Step-by-step installer (UEFI, ext4, optional LUKS2, alongside, swap), login screen |
@@ -265,8 +294,9 @@ kernel/config/                  Meldra kernel configuration fragments
 init/                           Hearth and service definitions
 kiln/                           Kiln package manager
 update/                         meldra-update, the update client
+hwreport/                       meldra-hwreport, the hardware report for testing on real computers
 installer/                      Install Meldra and meldra-install
-keys/                           the public update signing key
+keys/                           the public update key and the Secure Boot certificate
 desktop/                        login screen, apps, and Labwc session configuration
 profiles/                       base, Labwc, and GNOME installation profiles
 docs/                           architecture, boot, desktop, security, roadmap
@@ -277,11 +307,13 @@ tests/                          policy, resolver, and package-manager tests
 
 ## Roadmap
 
-1. Recalibrate the graphical installer smoke test for the new installer, and publish the first signed update
+1. Real-hardware testing with `meldra-hwreport` ([docs/hardware-testing.md](docs/hardware-testing.md)): Intel
+   and AMD laptops, NVIDIA desktops, Wi-Fi cards, Bluetooth pairing, suspend/resume.
+2. Recalibrate the graphical installer smoke test for the new installer, and publish the first signed update
    index (`tools/publish_updates.py upload`).
-2. Hyprland, then KDE Plasma.
-3. Fonts for Chinese, Japanese and Korean text.
-4. Real-hardware testing: laptops, Wi-Fi cards, Bluetooth pairing, suspend/resume.
+3. Keep build-machine paths out of every package (76 files still carry them), and sign the initramfs with
+   unified kernel images.
+4. Hyprland, then KDE Plasma; fonts for Chinese, Japanese and Korean text.
 5. Recovery: a way to repair a system that does not start.
 6. Begin isolated BSD-subsystem experiments behind stable Linux interfaces.
 
