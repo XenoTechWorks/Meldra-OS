@@ -83,8 +83,29 @@ rebuilt packages detected and installed (a changed `/etc/meldra/update.conf` was
 a tampered index refused; an older signed index refused after a newer one was applied; and the kernel copied to
 the EFI system partition.
 
+## Undoing a transaction: states and rollback
+
+Before every install, upgrade, removal or rollback, Kiln saves a **state**: the list of installed packages, plus
+the files and database records of each package the transaction is about to change or remove. The files are kept as
+hard links, so saving costs no copying and almost no space. Kiln replaces a file by writing a new one and renaming
+it over the old, so the old file lives on through its link. Only files a later transaction replaced take space, and
+only while a state keeps them. This also covers the packages that came preinstalled, which have no package file to
+reinstall from.
+
+```
+kiln states              # the saved states, newest last: when, which command, what it changed
+sudo kiln rollback       # undo the last transaction
+sudo kiln rollback 4     # back to how things were before transaction 4 (undoing it and everything since)
+```
+
+A rollback puts back the versions the state recorded, with their exact database records (so `meldra-update` still
+compares them correctly), removes packages installed since, and runs the usual hooks; if the kernel changed, the
+boot files are updated too. A rollback saves a state of its own, so `kiln rollback` straight after one undoes it.
+The newest 10 states are kept (`/var/lib/kiln/states`).
+
 ## Not yet
 
 - The repository is public: https://github.com/XenoTechWorks/Meldra-OS/releases/tag/updates
 - No graphical updater or automatic checks; `meldra-update` is a command.
-- No A/B or snapshot rollback: a failed update partway through leaves the packages it already replaced.
+- A failed update partway through leaves the packages it already replaced: `sudo kiln rollback` puts them back,
+  but nothing does that automatically yet.

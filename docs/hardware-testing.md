@@ -109,4 +109,8 @@ the table.
 - **Other:** USB-C (UCSI), Thunderbolt/USB4, webcams (UVC), game controllers (Xbox, PlayStation, Nintendo), and
   TPM.
 
-Not yet: Intel IPU6/IPU7 cameras (many recent thin laptops), fingerprint readers, and NVIDIA's proprietary driver.
+- **Fingerprint readers:** every reader libfprint supports (Goodix, Synaptics, Elan, Validity/VFS, AuthenTec,
+  FocalTech, UPEK and more). Enroll with `fprintd-enroll`, check with `fprintd-verify`, and the lock screen
+  accepts the finger. With a reader, please report: `fprintd-list $USER` after enrolling, and whether unlocking works.
+
+Not yet: Intel IPU6/IPU7 cameras (many recent thin laptops), and NVIDIA's proprietary driver.

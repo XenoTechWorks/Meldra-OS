@@ -1,0 +1,36 @@
+# Kbuild recipe for libfprint, imported from Arch Linux's libfprint 1.94.100-2
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libfprint). `kbuild build libfprint` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libfprint"
+version = "1.94.100"
+summary = "Library for fingerprint readers"
+license = "LGPL-2.1-or-later"
+homepage = "https://fprint.freedesktop.org/"
+
+[source]
+url = "https://gitlab.freedesktop.org/libfprint/libfprint/-/archive/v{version}/libfprint-v{version}.tar.gz"
+sha256 = "edc90e02f330a7595ceaf37f2c6ec32ed43541347fe936d3273b0bb2524fd19c"
+# The checksum taken from this download of the v1.94.100 tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "meson"
+
+# Extra options for the build system.
+# All drivers, including the virtual readers (used to test fingerprint unlock in a VM); udev rules give
+# readers the right permissions. No docs, tests or introspection.
+options = ["-Ddrivers=all", "-Dintrospection=false", "-Ddoc=false", "-Dinstalled-tests=false", "-Dgtk-examples=false", "-Dudev_rules=enabled", "-Dudev_rules_dir=/usr/lib/udev/rules.d", "-Dudev_hwdb=enabled", "-Dudev_hwdb_dir=/usr/lib/udev/hwdb.d"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "gcc-runtime", "glib", "libgudev", "libgusb", "openssl", "pixman"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

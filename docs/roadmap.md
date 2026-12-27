@@ -47,7 +47,10 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
 - [x] Real-hardware readiness: microcode, laptop drivers (I2C touchpads, battery, backlight, vendor extras), Intel
   SOF audio, Intel VMD, NVIDIA GSP firmware and NVK, `meldra-hwreport` and `docs/hardware-testing.md`.
   - [ ] Test on physical machines: Intel and AMD laptops, an NVIDIA desktop.
-  - [ ] Intel IPU6/IPU7 cameras, fingerprint readers.
+  - [x] Fingerprint readers: fprintd and libfprint (all drivers) on every image; enrolling, verifying and the
+    lock screen's PAM check tested in QEMU with libfprint's virtual reader (`tools/fingerprint_smoke.py`).
+    Not yet tried with a physical reader.
+  - [ ] Intel IPU6/IPU7 cameras.
 - [x] No package names the person or computer that built it: `kiln build` records files as owned by root and
   replaces the builder's home directory with a neutral path of the same length; the kernel says
   `meldra@meldra-build`; image assembly fails if a trace remains.
@@ -110,7 +113,8 @@ Run `make status` to see repository-backed gates rather than subjective percenta
 - [ ] Build git and Perl (imported, not built yet).
 - [ ] Move Meldra's own packages from the Python recipes in `tools/build_gnome_platform.py` to Kbuild recipes.
 - [ ] A compiler package, so Kbuild can run on Meldra itself.
-- [ ] Kiln system states: atomic upgrades and rollback.
+- [x] Kiln system states and rollback: `kiln states`, `kiln rollback [N]` (`docs/updates.md`), tested in QEMU.
+  - [ ] Roll back by itself when an update fails partway.
 
 ## Known issues
 

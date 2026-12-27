@@ -123,9 +123,22 @@ def type_text(text: str, delay: float = 0.1) -> None:
 
 
 def start(args: argparse.Namespace) -> int:
-    if qemu_running():
-        print("a qemu-system process is already running; stop it first (one VM at a time)", file=sys.stderr)
+    if own_pid():
+        print("a Meldra VM may already be running (build/vm/qemu.pid); stop it first", file=sys.stderr)
         return 1
+    if qemu_running():
+        if not args.alongside:
+            print("a qemu-system process is already running; stop it first (one VM at a time), or pass "
+                  "--alongside to start beside it when memory allows", file=sys.stderr)
+            return 1
+        # Another project's VM is running: start only if this one still leaves 6 GiB for the rest of the PC
+        # (its only swap is zram, so running out of memory freezes it instead of slowing it down).
+        available = next(int(line.split()[1]) // 1024 for line in open("/proc/meminfo")
+                         if line.startswith("MemAvailable:"))
+        if available - args.memory < 6144:
+            print(f"not enough memory beside the other VM: {available} MB available, {args.memory} MB wanted, "
+                  "6144 MB to keep free", file=sys.stderr)
+            return 1
     if args.boot_disk:
         args.uefi = True
         if not args.disk:
@@ -294,6 +307,19 @@ def log(args: argparse.Namespace) -> int:
     return 0
 
 
+def own_pid() -> str:
+    """This tool's VM, by its pid file and only while that process is still QEMU: other projects may run VMs
+    of their own at the same time, and a pid can be reused once its process has ended."""
+    pid = PIDFILE.read_text().strip() if PIDFILE.exists() else ""
+    if not pid.isdigit():
+        return ""
+    try:
+        command = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[0]
+    except OSError:
+        return ""
+    return pid if command.endswith(b"qemu-system-x86_64") else ""
+
+
 def stop(_: argparse.Namespace) -> int:
     if MONITOR.exists():
         try:
@@ -301,18 +327,23 @@ def stop(_: argparse.Namespace) -> int:
         except OSError:
             pass
     for _ in range(30):
-        if not qemu_running():
+        if not own_pid():
             break
         time.sleep(0.2)
-    if qemu_running() and PIDFILE.exists():
-        on_host(f"kill $(cat {shlex.quote(str(PIDFILE.resolve()))})")
+    pid = own_pid()
+    if pid:
+        on_host(f"kill {pid}")
         time.sleep(1)
-    print("stopped" if not qemu_running() else "still running", file=sys.stderr if qemu_running() else sys.stdout)
-    return 0 if not qemu_running() else 1
+    if own_pid():
+        print("still running", file=sys.stderr)
+        return 1
+    PIDFILE.unlink(missing_ok=True)
+    print("stopped")
+    return 0
 
 
 def status(_: argparse.Namespace) -> int:
-    print("running" if qemu_running() else "not running")
+    print("running" if own_pid() else "not running")
     return 0
 
 
@@ -323,6 +354,8 @@ def main() -> int:
     s.add_argument("--kernel", default="build/bzImage")
     s.add_argument("--initrd", default="build/meldra-gnome-initramfs.cpio.gz")
     s.add_argument("--memory", type=int, default=4096)
+    s.add_argument("--alongside", action="store_true",
+                   help="start even though another qemu-system runs, if 6 GiB stay free")
     s.add_argument("--cpus", type=int, default=2)
     s.add_argument("--gl", action="store_true", help="3D-accelerated virtio GPU (virgl) for testing Mesa")
     s.add_argument("--vga", default="virtio-vga",

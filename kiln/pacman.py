@@ -12,6 +12,7 @@
     kiln -Qo PATH          which package owns a file       kiln -Qu           packages with updates waiting
     kiln -Qdt              dependencies nothing needs any more
     kiln -U FILE.kiln...   install package files
+    kiln states            the saved system states         kiln rollback [N]  undo the last transaction (or back to N)
 
 Options: --needed (-S: skip packages that are already current), --noconfirm (do not ask), --root DIR.
 """
@@ -26,8 +27,8 @@ import sys
 import tarfile
 import tomllib
 
-from . import sync, tui
-from .cli import PackageError, install
+from . import states, sync, tui
+from .cli import PackageError, install, remove
 
 OPERATIONS = {"S": "sync", "R": "remove", "Q": "query", "U": "upgrade"}
 LONG = {
@@ -197,6 +198,13 @@ def run_upgrade(targets: list[str], options: dict) -> int:
     warn_if_live(root)
     boot_changed = False
     with sync.lock(root):
+        names = []
+        for target in targets:
+            with tarfile.open(target, "r:*") as archive:
+                names.append(tomllib.load(archive.extractfile("KILN.toml"))["package"]["name"])
+        have = sync.installed(root)
+        states.save(root, [name for name in names if name in have], sync.command_line(),
+                       f"{len(names)} package file(s) installed")
         for target in targets:
             print(install(Path(target), root, upgrade=True))
             with tarfile.open(target, "r:*") as archive:
@@ -208,7 +216,46 @@ def run_upgrade(targets: list[str], options: dict) -> int:
     return 0
 
 
+def run_states(argv: list[str]) -> int:
+    """kiln states, and kiln rollback [N] [--noconfirm] [--root DIR]."""
+    root, noconfirm, words = Path("/"), False, []
+    arguments = iter(argv)
+    for argument in arguments:
+        if argument == "--root":
+            root = Path(next(arguments, "/"))
+        elif argument == "--noconfirm":
+            noconfirm = True
+        else:
+            words.append(argument)
+    if words[0] == "states":
+        rows = states.describe(root)
+        if not rows:
+            tui.note("no states saved yet: Kiln saves one before every install, upgrade, removal and rollback")
+            return 0
+        width = max(len(row[2]) for row in rows)
+        print(tui.paint(f"{'State':>5}  {'When':<16}  {'Command':<{width}}  Changed by it", tui.BOLD))
+        for number, when, command, changed in rows:
+            print(f"{number:>5}  {when:<16}  {command:<{width}}  {changed}")
+        tui.note("`sudo kiln rollback` undoes the last one; `sudo kiln rollback N` returns to before state N")
+        return 0
+    numbers = states.numbers(root)
+    if not numbers:
+        raise sync.SyncError("there is nothing to roll back: no states are saved yet")
+    number = int(words[1]) if len(words) > 1 else numbers[-1]
+    need_root(root)
+    with sync.lock(root):
+        done = states.rollback(root, number, noconfirm, install, remove, sync.confirm,
+                               lambda boot: sync.after_transaction(root, boot))
+    return 0 if done else 1
+
+
 def main(argv: list[str]) -> int:
+    if argv and argv[0] in ("states", "rollback"):
+        try:
+            return run_states(argv)
+        except (sync.SyncError, states.StateError, PackageError, OSError, ValueError) as error:
+            tui.error(str(error))
+            return 1
     if any(argument in ("-h", "--help") for argument in argv):
         print(usage())
         return 0

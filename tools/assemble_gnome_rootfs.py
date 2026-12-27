@@ -18,6 +18,7 @@ import argparse
 import os
 from pathlib import Path
 import re
+import json
 import shutil
 import subprocess
 import sys
@@ -44,6 +45,8 @@ ROOTS = (
     "meldra-hwreport",
     # Checks the user's password (or fingerprint) for GNOME Shell's lock screen and for recovery mode.
     "meldra-reauth",
+    # Fingerprint readers: fprintd (with libfprint's drivers) and its PAM module, for the lock screen and sudo.
+    "fprintd",
     # /etc/meldra/system.toml (hostname, boot menu, services, updates) and recovery mode.
     "mantle",
     # Screen reader (Super+Alt+S, or Settings > Accessibility): Orca, speech-dispatcher, espeak-ng.
@@ -200,6 +203,34 @@ def strip_debug_info(root: Path) -> tuple[int, int]:
         saved += before - path.stat().st_size
         count += 1
     return count, saved
+
+
+def resync_records(root: Path) -> int:
+    """After pruning and stripping, bring Kiln's records up to date: each records the checksum of the files it
+    installed, and Kiln only removes or replaces a file whose checksum still matches (anything else is taken as
+    changed locally). Without this, `kiln -R` left every stripped binary behind. Pruned files leave the record."""
+    import hashlib
+    changed = 0
+    for record_path in sorted((root / "var/lib/kiln/installed").glob("*.json")):
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        files, dirty = [], False
+        for item in record.get("files", []):
+            path = root / item["path"]
+            if item.get("type") != "symlink":
+                if not path.exists() and not path.is_symlink():
+                    dirty = True
+                    continue
+                if path.is_file() and not path.is_symlink():
+                    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                    if digest != item.get("sha256"):
+                        item = {**item, "sha256": digest}
+                        dirty = True
+                        changed += 1
+            files.append(item)
+        if dirty:
+            record["files"] = files
+            record_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    return changed
 
 
 def run_target(root: Path, program: str, *arguments: str) -> None:
@@ -377,6 +408,7 @@ def main() -> int:
     print(f"pruned {pruned / 1e6:.0f} MB of development files")
     count, saved = strip_debug_info(root)
     print(f"stripped debug info from {count} ELF files, saving {saved / 1e6:.0f} MB")
+    print(f"updated {resync_records(root)} file checksums in Kiln's records")
     # Post-install steps, done with the target's own tools.
     schemas = root / "usr/share/glib-2.0/schemas"
     if (root / "usr/share/backgrounds/budgie/lake-sherburne.jpg").is_file():

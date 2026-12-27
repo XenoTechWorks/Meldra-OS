@@ -321,6 +321,25 @@ def run_build_system(recipe: Recipe, source: Path, work: Path, stage: Path, sysr
         log.run(["sh", str(script)], stage, {**env, "SRC": str(source), "DESTDIR": str(stage)})
 
 
+def relocate_sysroot_paths(stage: Path, sysroot: Path, log: Log) -> None:
+    """pkg-config prefixes the sysroot to the folders libraries publish (polkit's policydir, D-Bus's
+    interfaces_dir), and build systems install there: move such files to their real place in the package."""
+    misplaced = stage / str(sysroot.resolve()).lstrip("/")
+    if not misplaced.is_dir():
+        return
+    for path in sorted(misplaced.rglob("*")):
+        if path.is_dir() and not path.is_symlink():
+            continue
+        target = stage / path.relative_to(misplaced)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists() or target.is_symlink():
+            raise BuildError(f"/{path.relative_to(misplaced)} was installed twice (once under the sysroot's path)")
+        path.replace(target)
+        log.write(f"moved {path.relative_to(stage)} to {target.relative_to(stage)} (a sysroot-prefixed folder)\n")
+    top = stage / Path(str(sysroot.resolve()).lstrip("/")).parts[0]
+    shutil.rmtree(top)
+
+
 # --- sealed checks ---
 
 def is_elf(path: Path) -> bool:
@@ -515,6 +534,7 @@ def build(recipe: Recipe, settings: Settings) -> Path:
         stage.mkdir(parents=True)
         env = environment(recipe, work / "sysroot", settings.jobs)
         run_build_system(recipe, source, work, stage, work / "sysroot", env, settings.jobs, log)
+        relocate_sysroot_paths(stage, work / "sysroot", log)
         step("checking the package")
         for warning in seal(recipe, stage, work / "sysroot", settings.packages):
             tui.warning(warning)

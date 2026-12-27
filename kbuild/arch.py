@@ -38,13 +38,15 @@ ARCHIVE = re.compile(r"\.(tar\.(gz|xz|bz2|zst|lz)|tgz|tbz2|txz|zip)$")
 HOST_TOOLS = {"git", "cmake", "ninja", "meson", "python", "perl", "doxygen", "xmlto", "asciidoc", "asciidoctor",
               "gawk", "groff", "rust", "cargo", "go", "nasm", "yasm", "gperf", "help2man", "texinfo", "intltool",
               "vala", "gettext", "autoconf", "automake", "libtool", "pkgconf", "bison", "flex", "scdoc", "sassc",
-              "python-sphinx", "gtk-doc", "docbook-xsl", "itstool", "ruby", "tcl", "rustup", "clang", "llvm"}
+              "python-sphinx", "gtk-doc", "docbook-xsl", "itstool", "ruby", "tcl", "rustup", "clang", "llvm",
+              "gobject-introspection", "gi-docgen", "pandoc", "pandoc-cli", "graphviz", "pam_wrapper",
+              "umockdev", "valgrind", "libxslt", "docbook-xml", "xmlto", "swig", "glib2-docs"}
 # Arch names that are another package on Meldra (None: Meldra has no equivalent, and it is left out).
 RENAMES = {"systemd-libs": None, "systemd": None, "libsystemd.so": None, "zlib-ng": "zlib",
            "zlib-ng-compat": "zlib", "pam": "linux-pam", "libelogind": "elogind", "shadow": None,
            "filesystem": None, "sh": None, "coreutils": None, "grep": None,
            "gcc-libs": "gcc-runtime", "util-linux-libs": "util-linux", "libutil-linux": "util-linux",
-           "glib2": "glib", "gtk4": "gtk", "libxml2-legacy": "libxml2", "readline": "readline", "libgcc": "gcc-runtime", "libstdc++": "gcc-runtime"}
+           "glib2": "glib", "glib2-devel": "glib", "gtk4": "gtk", "libgirepository": "glib", "libxml2-legacy": "libxml2", "readline": "readline", "libgcc": "gcc-runtime", "libstdc++": "gcc-runtime"}
 # Options a recipe never needs: Kbuild already sets them, or they name Arch's machine.
 SKIP_OPTIONS = re.compile(r"^(--(prefix|sysconfdir|localstatedir|libdir|libexecdir|sbindir|bindir|mandir|"
                           r"infodir|datadir|host|build|target)\b|-DCMAKE_(INSTALL_PREFIX|BUILD_TYPE|INSTALL_LIBDIR|"

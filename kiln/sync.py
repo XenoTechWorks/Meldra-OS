@@ -31,7 +31,7 @@ import tempfile
 import time
 import urllib.request
 
-from . import tui
+from . import states, tui
 from .cli import DB_PATH, PackageError, _digest, install, remove
 
 CONFIG = Path("etc/meldra/update.conf")
@@ -54,6 +54,11 @@ ESSENTIAL = frozenset({
 
 class SyncError(Exception):
     pass
+
+
+def command_line() -> str:
+    """The command that started this transaction, as it is shown in `kiln states`."""
+    return "kiln " + " ".join(sys.argv[1:]) if sys.argv[1:] else "kiln"
 
 
 def say(text: str) -> None:
@@ -338,6 +343,9 @@ def install_from_repository(root: Path, index: dict, names: list[str], explicit:
             raise SyncError(f"{entry['file']} does not match the signed index; nothing was installed")
         progress.advance(1)
     progress.finish()
+    # Save the state first, so `kiln rollback` can undo this transaction.
+    states.save(root, [name for name in names if name in have], command_line(),
+                f"{len([n for n in names if n in have])} upgraded, {len([n for n in names if n not in have])} installed")
     say("Processing package changes...")
     notes = []
     labels = [f"({number}/{len(names)}) {'upgrading' if name in have else 'installing'} {name}"
@@ -373,6 +381,7 @@ def remove_packages(root: Path, targets: list[str], recursive: bool, noconfirm: 
     if not confirm("Do you want to remove these packages?", noconfirm):
         say("nothing was changed")
         return False
+    states.save(root, names, command_line(), f"{len(names)} removed")
     say("Processing package changes...")
     column = max(len(f"({len(names)}/{len(names)}) removing {name}") for name in names)
     for number, name in enumerate(names, 1):

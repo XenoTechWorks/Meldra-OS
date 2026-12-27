@@ -42,7 +42,8 @@ Kbuild builds it from source against Meldra's libraries.
   library Meldra lacks (Arch's `--enable-systemd`) are dropped.
 - Dependencies are renamed where Meldra differs (`gcc-libs` is `gcc-runtime`, `util-linux-libs` is `util-linux`);
   ones Meldra has no equivalent for (systemd) are left out and noted. `--with-dependencies` imports the ones
-  Meldra lacks too, runtime and build-time.
+  Meldra lacks too: runtime dependencies all the way down, build-time ones only for the packages named (further
+  down they are mostly documentation and test tools, which would pull in Haskell and TeX).
 - A package with a hand-written Makefile keeps Arch's PKGBUILD beside its recipe, and the recipe runs Arch's own
   `prepare`, `build` and `package` steps with Meldra's compiler settings.
 
@@ -98,7 +99,9 @@ options, install arguments and environment values.
 Each build gets a fresh sysroot holding only the Meldra packages the recipe names (and what they need), and is
 compiled against it, never against the build machine's libraries. Most distributions' gcc is built without sysroot
 support, which makes `--sysroot` alone leaky: the build machine's `/usr/lib` and its start files would still be
-used first. Kbuild also passes `-B` and `-L` for the sysroot, so they come first.
+used first. Kbuild also passes `-B` and `-L` for the sysroot, so they come first. Folders that libraries publish
+through pkg-config (polkit's actions, D-Bus's interfaces) come back prefixed with the sysroot; files a build
+installs there are moved to their real place in the package.
 
 Before packing, every build is checked, and a package that fails is never written:
 
@@ -116,8 +119,8 @@ fails, its error lines and the end of the log are shown.
 
 ## Recipes so far
 
-acl, attr, bc, btop, bzip2, file, htop, jq, libevent, libidn2, libtirpc, libunwind, lsof, nnn, pkgconf, rsync,
-strace, tmux, tree, unzip, wget, which, xxhash, zip and zstd are built. git (with Perl and its modules) is imported
+acl, attr, bc, btop, bzip2, file, fprintd, htop, jq, libevent, libfprint, libidn2, libtirpc, libunwind, lsof, nnn,
+pkgconf, rsync, strace, tmux, tree, unzip, wget, which, xxhash, zip and zstd are built. git (with Perl and its modules) is imported
 but not built yet. Meldra's own packages are still built by the Python recipes in `tools/build_gnome_platform.py`;
 moving them to Kbuild recipes is on the [roadmap](roadmap.md).
 

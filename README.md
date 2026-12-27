@@ -45,10 +45,11 @@ breaking Linux compatibility.
 - **Secure Boot:** Microsoft-signed shim → signed GRUB → signed kernel → signed modules. You enroll Meldra's key
   once ([how](docs/secure-boot.md)).
 - **A seven-step installer** with encryption, install alongside other systems, and a swap file.
-- **Kiln, a pacman-style package manager**: `sudo kiln -S gnome-text-editor`, `sudo kiln -Syu`, with signed packages, dependencies and progress bars; updates keep the previous kernel bootable ([details](docs/updates.md)).
+- **Kiln, a pacman-style package manager**: `sudo kiln -S gnome-text-editor`, `sudo kiln -Syu`, with signed packages, dependencies and progress bars; updates keep the previous kernel bootable, and `sudo kiln rollback` undoes any install, upgrade or removal ([details](docs/updates.md#undoing-a-transaction-states-and-rollback)).
 - **Mantle, one file for the whole system setup**: `/etc/meldra/system.toml` holds the hostname, time zone, keyboard, boot menu, services and update source; `sudo mantle` edits it in a full-screen menu and `sudo mantle apply` makes it so. Like Nix, but without packages ([details](docs/mantle.md)).
 - **Kbuild, the package build system**: short commented TOML recipes (`recipes/htop/recipe.toml`) become Kiln packages, built against Meldra's own libraries and checked before they are packed; `kbuild import tmux` writes one from Arch Linux's packaging, `kbuild new URL` from any release, and a full-screen browser builds them ([details](docs/kbuild.md)).
 - **Recovery mode and boot fallback**: a password-protected repair menu in the boot menu, and the previous kernel starts by itself if a new one fails three times.
+- **Fingerprint login**: fprintd with libfprint's drivers; enroll with `fprintd-enroll`, then unlock GNOME's lock screen with a finger.
 - **Fonts** for Chinese, Japanese and Korean, colour emoji, and each desktop's own interface fonts.
 - **sudo and nano** preinstalled: the first user administers the system with `sudo`, and nano (with syntax highlighting) is the default editor.
 - **Orca** screen reader, NetworkManager, PipeWire and BlueZ on every desktop.

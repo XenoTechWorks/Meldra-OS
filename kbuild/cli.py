@@ -242,6 +242,7 @@ def command_import(paths: Paths, args: argparse.Namespace) -> int:
         fetch(url, path, label=label)
 
     queue = list(args.names)
+    named = set(args.names)
     done: set[str] = set()
     written, failed = [], []
     while queue:
@@ -260,6 +261,10 @@ def command_import(paths: Paths, args: argparse.Namespace) -> int:
             if not found.system and system == "make":
                 # A hand-written Makefile: Arch's own steps know its install command (some ignore DESTDIR).
                 system = "script"
+            if name not in named:
+                # Build dependencies are followed only for the packages asked for: further down they are mostly
+                # documentation and test tools (pandoc, TeX), which would pull in whole language ecosystems.
+                found.missing_build = []
             if args.with_dependencies and (found.missing or found.missing_build):
                 # They are imported below, so the recipe can list them.
                 found.dependencies += found.missing
@@ -363,6 +368,7 @@ def command_build(paths: Paths, args: argparse.Namespace) -> int:
     order = build_order(selected, everything)
     failed: list[str] = []
     skipped: list[str] = []
+    built_names: set[str] = set()
     for number, recipe in enumerate(order, 1):
         blocked = [d for d in (*recipe.dependencies, *recipe.build_dependencies) if d in failed or d in skipped]
         if blocked:
@@ -386,6 +392,7 @@ def command_build(paths: Paths, args: argparse.Namespace) -> int:
             if not args.keep_going:
                 break      # later recipes may need this one
             continue
+        built_names.add(recipe.name)
         size = output.stat().st_size
         tui.note(f"{tui.paint('built', tui.BOLD, tui.GREEN)} {output}  ({tui.size(size)})")
         # The next recipes see this package (they may depend on it).
@@ -395,7 +402,7 @@ def command_build(paths: Paths, args: argparse.Namespace) -> int:
             source = Layered(Local(paths.output), source.rest)
         else:
             source = Layered(Local(paths.output), source)
-    built = len(order) - len(failed) - len(skipped)
+    built = sum(1 for recipe in order if recipe.name in built_names)
     if failed:
         tui.heading(f"Built {built} of {len(order)}; failed: {', '.join(failed)}"
                     + (f"; skipped: {', '.join(skipped)}" if skipped else ""))
