@@ -1,0 +1,5 @@
+# Finds printers, file shares and other computers on the local network (mDNS/DNS-SD), and makes NAME.local
+# addresses work. Mantle: [services] local-discovery.
+description=Local network discovery (Avahi)
+command=until [ -S /run/dbus/system_bus_socket ]; do /bin/sleep 0.3; done; exec /usr/sbin/avahi-daemon -s
+respawn=yes

@@ -1,0 +1,34 @@
+# Kbuild recipe for libksba, imported from Arch Linux's libksba 1.8.1-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libksba). `kbuild build libksba` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libksba"
+version = "1.8.1"
+summary = "Library for X.509 certificates and CMS, used by GnuPG"
+license = "GPL-2.0-only AND GPL-3.0-only AND LGPL-3.0-only"
+homepage = "https://www.gnupg.org/related_software/libksba/"
+
+[source]
+url = "https://www.gnupg.org/ftp/gcrypt/libksba/libksba-{version}.tar.bz2"
+sha256 = "c2f84393011827219ae117131dba8e7684c2bed0961eed11b0642c2acba440b5"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "libgpg-error"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

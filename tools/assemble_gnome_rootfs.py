@@ -21,6 +21,7 @@ import re
 import json
 import shutil
 import subprocess
+import tempfile
 import sys
 import uuid
 
@@ -64,6 +65,25 @@ ROOTS = (
     "firefox", "ca-certificates",
     # Updates from Meldra's signed repository (installed systems only).
     "meldra-update",
+    # Everyday apps on every desktop: images, videos, music, documents, archives, calculator, calendar, disks,
+    # disk usage, system monitor, camera, and GNOME Software (Flathub apps).
+    "loupe", "showtime", "decibels", "papers", "file-roller", "gnome-calculator", "gnome-calendar",
+    "gnome-disk-utility", "baobab", "gnome-system-monitor", "snapshot", "gnome-software", "flatpak",
+    # Codecs (MP4/H.264, H.265, VP8/9, AV1, MP3, AAC through FFmpeg...) for every GStreamer app.
+    "gst-plugins-good", "gst-plugins-bad", "gst-plugins-ugly", "gst-libav", "gst-plugin-gtk4", "gst-plugin-dav1d",
+    "ffmpeg",
+    # Phones, cameras and network shares in Files, and the trash on every disk.
+    "gvfs",
+    # Printing: CUPS, driverless network printers (cups-browsed, Avahi), Ghostscript and Gutenprint's drivers.
+    "cups", "cups-filters", "cups-browsed", "cups-pk-helper", "ghostscript", "gutenprint", "poppler-data",
+    # Network time, local network discovery (NAME.local), firewall, scheduled jobs, log rotation.
+    "chrony", "avahi", "nss-mdns", "nftables", "iptables", "cronie", "logrotate",
+    # Tools people expect: SSH, git, GnuPG, manual pages, make.
+    "openssh", "git", "gnupg", "pinentry", "man-db", "make",
+    # Names for network ports and protocols (/etc/services, /etc/protocols).
+    "iana-etc",
+    # VPNs (WireGuard is built into NetworkManager; OpenVPN through its plugin) and power profiles.
+    "wireguard-tools", "openvpn", "networkmanager-openvpn", "power-profiles-daemon",
 )
 
 # Budgie (on labwc) instead of GNOME Shell; the GNOME apps, drivers and base services stay the same.
@@ -103,12 +123,19 @@ PASSWD = (
     "gdm:x:121:121:GDM:/var/lib/gdm:/bin/false\n"
     "rtkit:x:122:122:RealtimeKit:/proc:/bin/false\n"
     "greeter:x:123:123:Login screen:/var/lib/greeter:/bin/false\n"
+    "chrony:x:124:124:Network time:/var/lib/chrony:/bin/false\n"
+    "avahi:x:125:125:Local network discovery:/var/lib/avahi:/bin/false\n"
+    "flatpak:x:126:126:Flatpak system helper:/var/lib/flatpak:/bin/false\n"
+    "lp:x:7:7:Printing:/var/spool/cups:/bin/false\n"
+    "nm-openvpn:x:128:128:NetworkManager OpenVPN:/var/empty:/bin/false\n"
+    "nobody:x:65534:65534:Nobody:/var/empty:/bin/false\n"
     "meldra:x:1000:1000:Meldra:/home/meldra:/bin/bash\n"
 )
 GROUP = (
     "root:x:0:\nkmem:x:2:\ntty:x:5:\ndisk:x:6:\nlp:x:7:\ndialout:x:18:\n"
     "video:x:27:meldra\ninput:x:28:meldra\naudio:x:29:meldra\nrender:x:104:meldra\nclock:x:105:\n"
     "messagebus:x:81:\ngeoclue:x:120:\ngdm:x:121:\nrtkit:x:122:\ngreeter:x:123:\nmeldra:x:1000:\nwheel:x:10:meldra\ncdrom:x:11:\nkvm:x:24:\n"
+    "chrony:x:124:\navahi:x:125:\nflatpak:x:126:\nlpadmin:x:127:meldra\nnm-openvpn:x:128:\nnobody:x:65534:\n"
 )
 LIVE_AUTOLOGIN = """
 # meldra-live-autologin (the installer removes this section)
@@ -116,6 +143,13 @@ LIVE_AUTOLOGIN = """
 command = "{command}"
 user = "meldra"
 """
+
+# Services installed off; Mantle turns them on ([services] ssh-server = true).
+OFF_BY_DEFAULT = ("70-sshd.service",)
+# Each service and the program it needs: images without the program (a smaller profile) leave the service out.
+SERVICE_PROGRAMS = {"15-firewall.service": "usr/sbin/nft", "40-chronyd.service": "usr/sbin/chronyd",
+                    "46-avahi.service": "usr/sbin/avahi-daemon", "47-cups.service": "usr/sbin/cupsd",
+                    "60-crond.service": "usr/sbin/crond", "70-sshd.service": "usr/sbin/sshd"}
 
 # Services of the base Hearth package that the GNOME image replaces: seatd (elogind is the seat manager
 # here) and the getty on tty1 (the session owns that VT).
@@ -166,20 +200,54 @@ exec /bin/switch_root /newroot /sbin/hearth
 
 # Build-time files the running system never reads. Typelibs (.typelib), schemas, locales and icons stay.
 PRUNE_DIRS = ("usr/include", "usr/lib/pkgconfig", "usr/lib64/pkgconfig", "usr/share/pkgconfig", "usr/lib/cmake",
-              "usr/share/gir-1.0", "usr/share/doc", "usr/share/man", "usr/share/info", "usr/share/gtk-doc",
+              # Manual pages stay (`man`), except the C library reference (sections 3 and 0p), which is for
+              # programmers and the largest part.
+              "usr/share/gir-1.0", "usr/share/doc", "usr/share/man/man3", "usr/share/man/man3p",
+              "usr/share/man/man0p", "usr/share/man/man1p", "usr/share/info", "usr/share/gtk-doc",
               "usr/share/aclocal", "usr/share/vala", "usr/share/gdb", "usr/share/bash-completion",
               "usr/share/i18n")
 
 
+# A C library's headers (and the kernel's, which glibc's package carries) and the small *_nonshared.a archives every
+# dynamically linked program needs stay, so `sudo kiln -S gcc` gives a working compiler. Other libraries' headers
+# go, as on most distributions.
+KEEP_DEVELOPMENT = ("glibc",)
+
+
+def kept_development_files(root: Path) -> set[Path]:
+    kept = set()
+    for name in KEEP_DEVELOPMENT:
+        record = root / "var/lib/kiln/installed" / f"{name}.json"
+        if record.is_file():
+            for item in json.loads(record.read_text(encoding="utf-8")).get("files", []):
+                path = item["path"]
+                # (The kernel headers' .*.cmd files are build leftovers.)
+                if (path.startswith("usr/include/") and not path.endswith(".cmd")) or path.endswith("_nonshared.a"):
+                    kept.add(root / path)
+    return kept
+
+
 def prune_development_files(root: Path) -> int:
     removed = 0
+    kept = kept_development_files(root)
     for relative in PRUNE_DIRS:
         target = root / relative
-        if target.is_dir():
-            removed += sum(f.stat().st_size for f in target.rglob("*") if f.is_file() and not f.is_symlink())
-            shutil.rmtree(target)
+        if not target.is_dir():
+            continue
+        for path in sorted(target.rglob("*"), reverse=True):   # files before their folders
+            if path in kept:
+                continue
+            if path.is_dir() and not path.is_symlink():
+                if not any(path.iterdir()):
+                    path.rmdir()
+            else:
+                if path.is_file() and not path.is_symlink():
+                    removed += path.stat().st_size
+                path.unlink()
+        if target.is_dir() and not any(target.iterdir()):
+            target.rmdir()
     for archive in list(root.rglob("*.a")) + list(root.rglob("*.la")):
-        if archive.is_file() and not archive.is_symlink():
+        if archive.is_file() and not archive.is_symlink() and archive not in kept:
             removed += archive.stat().st_size
             archive.unlink()
     return removed
@@ -238,6 +306,42 @@ def run_target(root: Path, program: str, *arguments: str) -> None:
     loader = root / "lib64/ld-linux-x86-64.so.2"
     library_path = f"{root}/lib64:{root}/usr/lib64:{root}/usr/lib"
     subprocess.run([str(loader), "--library-path", library_path, str(root / program.lstrip("/")), *arguments], check=True)
+
+
+def compile_locales(root: Path) -> None:
+    """C.UTF-8, and every language glibc describes in UTF-8 (325 locales, a 207 MB archive before compression), so
+    any language chosen in Settings works. Compiled in parallel with the target's own localedef from the target's
+    own sources (I18NPATH), then packed into one locale archive."""
+    import concurrent.futures
+    loader = root / "lib64/ld-linux-x86-64.so.2"
+    library_path = f"{root}/lib64:{root}/usr/lib64:{root}/usr/lib"
+    environment = {**os.environ, "I18NPATH": str(root / "usr/share/i18n"), "LC_ALL": "C"}
+
+    def localedef(*arguments: str) -> subprocess.CompletedProcess:
+        return subprocess.run([str(loader), "--library-path", library_path, str(root / "usr/bin/localedef"),
+                               *arguments], env=environment, capture_output=True, text=True)
+
+    result = localedef("--no-archive", f"--prefix={root}", "-i", "C", "-f", "UTF-8", "C.utf8")
+    if result.returncode != 0:
+        raise RuntimeError(f"localedef C.utf8 failed: {result.stderr}")
+    names = sorted(path.name for path in (root / "usr/share/i18n/locales").iterdir()
+                   if re.fullmatch(r"[a-z]{2,3}_[A-Z]{2}(@[a-z]+)?", path.name) and not path.name.endswith("@euro"))
+    with tempfile.TemporaryDirectory(prefix="meldra-locales-", dir=root.parent) as scratch:
+        (Path(scratch) / "usr/lib/locale").mkdir(parents=True)   # localedef writes into it but does not create it
+
+        def one(name: str) -> Path | None:
+            language, _, modifier = name.partition("@")
+            output = f"{language}.UTF-8" + (f"@{modifier}" if modifier else "")
+            # -c: keep going past warnings (some locales reference a few characters UTF-8 lacks names for).
+            localedef("-c", "--no-archive", f"--prefix={scratch}", "-i", name, "-f", "UTF-8", output)
+            built = Path(scratch) / "usr/lib/locale" / output.replace(".UTF-8", ".utf8")
+            return built if (built / "LC_CTYPE").exists() else None
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, os.cpu_count() or 2)) as pool:
+            built = [path for path in pool.map(one, names) if path]
+        result = localedef(f"--prefix={root}", "--add-to-archive", "--replace", *map(str, built))
+        if result.returncode != 0:
+            raise RuntimeError(f"localedef --add-to-archive failed: {result.stderr}")
+    print(f"compiled {len(built)} of {len(names)} locales into the locale archive")
 
 
 def builder_traces(root: Path) -> list[str]:
@@ -326,7 +430,8 @@ def main() -> int:
     # GNOME Files replaces the placeholder file browser; VTE's demo terminal is not an app.
     for launcher in ("org.meldra.Settings.desktop", "org.meldra.Files.desktop", "org.gnome.Vte.App.Gtk4.desktop", "org.gnome.Vte.App.Gtk3.desktop"):
         (root / "usr/share/applications" / launcher).unlink(missing_ok=True)
-    for hidden in ("foot-server.desktop", "footclient.desktop"):
+    # System Monitor's KDE-session launcher and CUPS's web-page link duplicate apps already in the grid.
+    for hidden in ("foot-server.desktop", "footclient.desktop", "gnome-system-monitor-kde.desktop", "cups.desktop"):
         (root / "usr/share/applications" / hidden).unlink(missing_ok=True)
 
     for name in ("poweroff", "reboot"):
@@ -386,6 +491,36 @@ def main() -> int:
     (services / "30-labwc.service").unlink(missing_ok=True)
     for service in sorted(Path("init/gnome-services").glob("*.service")):
         shutil.copy2(service, services / service.name)
+    # Services that wait, off, until they are turned on in /etc/meldra/system.toml (Mantle).
+    (etc / "meldra/services.off").mkdir(parents=True, exist_ok=True)
+    for name in OFF_BY_DEFAULT:
+        shutil.move(services / name, etc / "meldra/services.off" / name)
+    # A service whose program is not in this image cannot run: keep it out.
+    for service, program in SERVICE_PROGRAMS.items():
+        for folder in (services, etc / "meldra/services.off"):
+            if (folder / service).exists() and not (root / program).exists():
+                (folder / service).unlink()
+
+    # The firewall's rules, name lookups (NAME.local through Avahi), log rotation, and the default language.
+    shutil.copy2("init/etc/nftables.conf", etc / "nftables.conf")
+    (etc / "nftables.d").mkdir(exist_ok=True)
+    shutil.copy2("init/etc/nsswitch.conf", etc / "nsswitch.conf")
+    shutil.copy2("init/etc/logrotate.conf", etc / "logrotate.conf")
+    (etc / "logrotate.d").mkdir(exist_ok=True)
+    if (root / "usr/sbin/logrotate").exists():
+        (etc / "cron.daily").mkdir(exist_ok=True)
+        shutil.copy2("init/etc/cron.daily-logrotate", etc / "cron.daily/logrotate")
+        (etc / "cron.daily/logrotate").chmod(0o755)
+    if (root / "usr/bin/mandb").exists():
+        # The index `apropos` and `man -k` search, refreshed daily.
+        (etc / "cron.daily").mkdir(exist_ok=True)
+        (etc / "cron.daily/man-db").write_text("#!/bin/sh\n# Refresh the manual page index (apropos, man -k).\n"
+                                               "exec /usr/bin/mandb --quiet\n", encoding="utf-8")
+        (etc / "cron.daily/man-db").chmod(0o755)
+    (etc / "locale.conf").write_text("# The system's language and formats; each user's choice in Settings comes first.\n"
+                                     "LANG=en_US.UTF-8\n", encoding="utf-8")
+    for directory in ("var/lib/chrony", "var/lib/avahi", "var/lib/flatpak", "var/empty", "var/spool/cups"):
+        (root / directory).mkdir(parents=True, exist_ok=True)
 
     # Merged /usr for lib64: sandboxes such as glycin's bubblewrap bind only /usr and recreate /lib64 only when it
     # is a symlink into it, so a real /lib64 leaves sandboxed programs without their dynamic loader.
@@ -403,7 +538,7 @@ def main() -> int:
     # a UTF-8 one. Compile C.UTF-8 with the target's own localedef (before usr/share/i18n is pruned).
     if (root / "usr/bin/localedef").is_file():
         (root / "usr/lib/locale").mkdir(parents=True, exist_ok=True)
-        run_target(root, "/usr/bin/localedef", "--no-archive", f"--prefix={root}", "-i", "C", "-f", "UTF-8", "C.utf8")
+        compile_locales(root)
     pruned = prune_development_files(root)
     print(f"pruned {pruned / 1e6:.0f} MB of development files")
     count, saved = strip_debug_info(root)
@@ -428,6 +563,10 @@ def main() -> int:
             encoding="utf-8")
     if schemas.is_dir():
         run_target(root, "/usr/bin/glib-compile-schemas", str(schemas))
+    # GIO's module cache: gvfs (network shares, phones, trash) and other GIO extensions are found through it.
+    modules = root / "usr/lib/gio/modules"
+    if (root / "usr/bin/gio-querymodules").is_file() and modules.is_dir():
+        run_target(root, "/usr/bin/gio-querymodules", str(modules))
     # The MIME database: what file types exist (thumbnailers, Files and "Open With" are chosen by type).
     if (root / "usr/bin/update-mime-database").is_file():
         run_target(root, "/usr/bin/update-mime-database", str(root / "usr/share/mime"))

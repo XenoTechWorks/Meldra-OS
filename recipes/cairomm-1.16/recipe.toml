@@ -1,0 +1,35 @@
+# Kbuild recipe for cairomm-1.16, imported from Arch Linux's cairomm-1.16 1.18.1-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/cairomm-1.16). `kbuild build cairomm-1.16` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "cairomm-1.16"
+version = "1.18.1"
+summary = "C++ bindings for Cairo"
+license = "LGPL-2.0-or-later"
+homepage = "https://www.cairographics.org/cairomm/"
+
+[source]
+url = "https://www.cairographics.org/releases/cairomm-{version}.tar.xz"
+sha256 = "e0e996a979ee52c840dca3ee74f5d005e3259b94ddce58f255d3b6f47c8cb41d"
+# The checksum taken from this download of the 1.18.1 tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "meson"
+
+# Extra options for the build system.
+options = ["-Dbuild-documentation=false", "-Dbuild-examples=false", "-Dbuild-tests=false"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: libsigc++-3.0 (`kbuild import --with-dependencies cairomm-1.16` imports them too).
+dependencies = ["glibc", "cairo", "gcc-runtime", "libsigc++-3.0"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

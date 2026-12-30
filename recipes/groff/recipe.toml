@@ -1,0 +1,39 @@
+# Kbuild recipe for groff, imported from Arch Linux's groff 1.24.2-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/groff). `kbuild build groff` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "groff"
+version = "1.24.2"
+summary = "GNU troff text-formatting system"
+license = "GPL-3.0-or-later"
+homepage = "https://www.gnu.org/software/groff/groff.html"
+
+[source]
+url = "https://ftp.gnu.org/gnu/groff/groff-{version}.tar.gz"
+sha256 = "f9c1efd5bebbe37fc6e1063db7473ce8df1e3e0be4ff0f43ce04fce57e9c5dd9"
+# The checksum taken from this download of the release archive (Arch builds from the git tag 1.24.2, so its checksum cannot be compared).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--without-x", "--without-doc", "--without-uchardet", "--without-gs"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Arch also ships site.tmac (copied to files/; install them in post-install if wanted).
+dependencies = ["glibc", "gcc-runtime", "perl"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/groff", "usr/bin/nroff", "usr/bin/troff"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = """
+# Its PDF manuals link to absolute paths; man pages are what Meldra needs.
+rm -rf "$DESTDIR/usr/share/doc"
+"""

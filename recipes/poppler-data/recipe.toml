@@ -1,0 +1,35 @@
+# Kbuild recipe for poppler-data, imported from Arch Linux's poppler-data 0.4.12-2
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/poppler-data). `kbuild build poppler-data` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "poppler-data"
+version = "0.4.12"
+summary = "Encoding data for the poppler PDF rendering library"
+license = "BSD-3-Clause AND GPL-2.0-only OR GPL-3.0-only"
+homepage = "https://poppler.freedesktop.org/"
+
+[source]
+url = "https://poppler.freedesktop.org/poppler-data-{version}.tar.gz"
+sha256 = "c835b640a40ce357e1b83666aabd95edffa24ddddd49b8daff63adb851cdab74"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "cmake"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Arch also ships poppler-data-0.4.11-2-extra.tar.xz (copied to files/; install them in post-install if wanted).
+dependencies = ["glibc"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

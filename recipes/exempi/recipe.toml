@@ -1,0 +1,35 @@
+# Kbuild recipe for exempi, imported from Arch Linux's exempi 2.6.6-3
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/exempi). `kbuild build exempi` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "exempi"
+version = "2.6.6"
+summary = "Library to parse XMP metadata"
+license = "BSD-3-Clause"
+homepage = "https://libopenraw.freedesktop.org/exempi/"
+
+[source]
+url = "https://gitlab.freedesktop.org/libopenraw/exempi/-/archive/{version}/exempi-{version}.tar.gz"
+sha256 = "72e7b7c7ad5da77dd00d8755590691c33ff050559c0bb9a06686bb6a2e175703"
+# The checksum taken from this download of the 2.6.6 tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--disable-unittest", "--disable-static", "--disable-samples"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "expat", "gcc-runtime", "zlib"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/libexempi.so.8"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

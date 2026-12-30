@@ -40,6 +40,9 @@ def host_tool(name: str) -> str:
     wrapper has the same name and comes first on PATH."""
     if IN_FLATPAK:
         return f"flatpak-spawn --host {name}"
+    # Tools Meldra builds for the build machine (tools/build_host_tools.py: valac, vapigen, nasm, gperf, itstool).
+    for built in sorted(Path("build/host-tools").glob(f"*/bin/{name}")):
+        return str(built.resolve())
     found = shutil.which(name, path=os.pathsep.join(d for d in os.environ.get("PATH", "").split(os.pathsep)
                                                      if "/build/" not in d and "/tmp/" not in d))
     if not found:
@@ -868,7 +871,7 @@ def session_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Pat
     (stage / "usr/libexec/meldra").mkdir(parents=True)
     # One starter pair per desktop (each ISO's greetd config names its own).
     for script in ("start-gnome", "gnome-session-inner", "start-budgie", "budgie-session-inner",
-                   "start-cosmic", "cosmic-session-inner"):
+                   "start-cosmic", "cosmic-session-inner", "session-common"):
         target = stage / "usr/libexec/meldra" / script
         shutil.copy2(f"init/{script}.sh", target)
         target.chmod(0o755)
@@ -1699,7 +1702,9 @@ def lua_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -
 
 
 def cups_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
-    """libcups and its headers only: the client library Settings' Printers panel links. No print server yet."""
+    """CUPS: the print server (cupsd), its backends (USB, IPP, sockets, LPD), filters, web interface and libcups.
+    Printers on the network are found through Avahi (DNS-SD); cups-browsed (a Kbuild recipe) adds driverless ones
+    by itself. Hearth starts cupsd (init/gnome-services/47-cups.service)."""
     unit = work / pkg.name
     unit.mkdir()
     upstream = source(lock, cache, unit / "source")
@@ -1710,23 +1715,39 @@ def cups_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) 
     sysroot = desktop.make_sysroot(output, unit, pkg.deps)
     root = sysroot.resolve()
     stage = unit / "package/root"
+    linker = f"-Wl,-rpath-link,{root}/usr/lib -Wl,-rpath-link,{root}/usr/lib64 -Wl,-rpath-link,{root}/lib64"
     env = {**os.environ, "CC": f"gcc --sysroot={root}", "CXX": f"g++ --sysroot={root}", "CFLAGS": "-O2 -pipe",
+           "CXXFLAGS": "-O2 -pipe", "LDFLAGS": f"{linker} -static-libstdc++",
            "PKG_CONFIG_SYSROOT_DIR": str(root),
            "PKG_CONFIG_LIBDIR": f"{root}/usr/lib/pkgconfig:{root}/usr/share/pkgconfig"}
     subprocess.run(["./configure", "--build=x86_64-pc-linux-gnu", "--host=x86_64-unknown-linux-gnu",
                     "--prefix=/usr", "--libdir=/usr/lib", "--sysconfdir=/etc", "--localstatedir=/var",
-                    "--with-tls=openssl", "--disable-gssapi", "--disable-avahi", "--disable-dbus",
-                    "--disable-systemd", "--without-rcdir", "--disable-pam", "--disable-static"],
+                    "--with-rundir=/run/cups", "--with-logdir=/var/log/cups", "--with-docdir=/usr/share/cups/doc",
+                    "--with-tls=openssl", "--disable-gssapi", "--enable-avahi", "--enable-dbus", "--enable-pam",
+                    "--enable-libusb", "--disable-systemd", "--without-rcdir", "--disable-static",
+                    "--with-cups-user=lp", "--with-cups-group=lp", "--with-system-groups=lpadmin wheel",
+                    "--with-dbusdir=/usr/share/dbus-1", "--with-languages=none", "--disable-browsing"],
                    cwd=upstream, env=env, check=True)
-    subprocess.run(["make", f"-j{os.environ.get('MELDRA_JOBS', '2')}", "libs"], cwd=upstream, env=env, check=True)
-    subprocess.run(["make", f"BUILDROOT={stage}", "install-headers", "install-libs"], cwd=upstream, env=env,
-                   check=True)
+    jobs = os.environ.get("MELDRA_JOBS", "2")
+    subprocess.run(["make", f"-j{jobs}"], cwd=upstream, env=env, check=True)
+    # Ownership comes from Kiln (root); cupsd corrects its spool and cache folders' owner and mode when it starts.
+    subprocess.run(["make", f"BUILDROOT={stage}", "INSTALL_SYSV=", "install"], cwd=upstream,
+                   env={**env, "CUPS_USER": "root", "CUPS_GROUP": "root"}, check=True)
     for archive in (stage / "usr/lib").glob("*.a"):
         archive.unlink()
-    # cups.pc is installed by the server's data target; ship the generated one with the library.
-    (stage / "usr/lib/pkgconfig").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(upstream / "cups.pc", stage / "usr/lib/pkgconfig/cups.pc")
-    require_glibc_elf(stage / "usr/lib/libcups.so.2")
+    for leftover in ("etc/rc.d", "etc/init.d", "usr/lib/systemd", "var/run", "run"):
+        shutil.rmtree(stage / leftover, ignore_errors=True)
+    # The lpadmin group (the first user is in it) and wheel manage printers, from Settings or http://localhost:631.
+    pam = stage / "etc/pam.d/cups"
+    pam.parent.mkdir(parents=True, exist_ok=True)
+    pam.unlink(missing_ok=True)   # CUPS installs its own, read-only, naming a stack Meldra does not have
+    pam.write_text("# Administering printers on the CUPS web page (http://localhost:631) with your password.\n"
+                   "auth     required pam_unix.so\naccount  required pam_unix.so\n", encoding="utf-8")
+    if not (stage / "usr/lib/pkgconfig/cups.pc").exists():
+        (stage / "usr/lib/pkgconfig").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(upstream / "cups.pc", stage / "usr/lib/pkgconfig/cups.pc")
+    for program in ("usr/sbin/cupsd", "usr/lib/libcups.so.2", "usr/lib/cups/backend/usb"):
+        require_glibc_elf(stage / program)
     build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
@@ -2573,18 +2594,20 @@ PACKAGES = [
     ),
     Package(
         "libsoup", ("glibc", "glibc", "glib", "libffi", "pcre2", "zlib", "libpsl", "nghttp2", "sqlite", "libxml2"), introspect=True,
+        host_programs=("valac", "vapigen"),
         options=("-Dgssapi=disabled", "-Dntlm=disabled", "-Dbrotli=disabled", "-Dsysprof=disabled",
-                 "-Dtls_check=false", "-Dvapi=disabled", "-Ddocs=disabled", "-Dtests=false",
+                 "-Dtls_check=false", "-Dvapi=enabled", "-Ddocs=disabled", "-Dtests=false",
                  "-Dintrospection=enabled", "-Dpkcs11_tests=disabled", "-Dautobahn=disabled"),
         pattern="libsoup-3.0.so.0.*",
     ),
     Package(
         "evolution-data-server",
         ("glibc", "glib", "libffi", "pcre2", "zlib", "libsecret", "libsoup", "libical", "libxml2", "sqlite",
-         "json-glib", "util-linux", "libpsl", "nghttp2", "nss", "nspr", "icu"),
+         "json-glib", "util-linux", "libpsl", "nghttp2", "nss", "nspr", "icu", "gtk"),
         kind="cmake",
+        # GTK 4: libedataserverui4, which GNOME Calendar uses for its account and reminder dialogs.
         options=("-DWITH_LIBDB=OFF", "-DENABLE_GOA=OFF", "-DENABLE_GTK=OFF",
-                 "-DENABLE_GTK4=OFF", "-DENABLE_WEATHER=OFF", "-DENABLE_CANBERRA=OFF",
+                 "-DENABLE_GTK4=ON", "-DENABLE_WEATHER=OFF", "-DENABLE_CANBERRA=OFF",
                  "-DENABLE_EXAMPLES=OFF", "-DENABLE_TESTS=OFF", "-DENABLE_INSTALLED_TESTS=OFF",
                  "-DENABLE_INTROSPECTION=OFF", "-DENABLE_VALA_BINDINGS=OFF", "-DENABLE_GTK_DOC=OFF",
                  "-DWITH_SYSTEMDUSERUNITDIR=no", "-DENABLE_OAUTH2_WEBKITGTK=OFF",
@@ -3219,7 +3242,7 @@ PACKAGES = [
                      "--with-systemdsystemunitdir=no", "--with-udevdir=/usr/lib/udev", "--disable-introspection",
                      "--disable-nls", "--libdir=/usr/lib", "--sysconfdir=/etc", "--localstatedir=/var"),
             pattern="usr/lib/libudisks2.so.0"),
-    Package("cups", ("glibc", "openssl", "zlib"), kind="custom",
+    Package("cups", ("glibc", "openssl", "zlib", "avahi", "dbus", "linux-pam", "libusb"), kind="custom",
             patches=(("cups/dest.c", "d6fd6b113c0425ec86819ad6ff35108da423969c0082206a3e2d9761d7c5e597",
                       "16cd58d964fc0c106fd137351b5467b13665a8b66e3de1f3aa1eb5383415b38f",
                       "  cups_dest_t\t*dests;\t\t\t/* Destinations */\n  char\t\tdef_name[1024],",
@@ -3307,8 +3330,11 @@ PACKAGES = [
     Package("lz4", ("glibc",), kind="custom"),
     Package("libfyaml", ("glibc",), kind="cross-autotools", options=("--disable-static", "--libdir=/usr/lib"),
             pattern="usr/lib/libfyaml.so.0"),
+    # The bundle from ca-certificates (/etc/ssl/certs holds no per-certificate hash links, so a CA path alone
+    # verified nothing: curl, and Flatpak through it, failed with "unable to get local issuer certificate").
     Package("curl", ("glibc", "openssl", "zlib"), kind="cross-autotools",
-            options=("--disable-static", "--with-openssl", "--with-ca-path=/etc/ssl/certs", "--without-libpsl",
+            options=("--disable-static", "--with-openssl", "--with-ca-bundle=/etc/ssl/certs/ca-certificates.crt",
+                     "--with-ca-path=/etc/ssl/certs", "--without-libpsl",
                      "--without-brotli", "--without-zstd", "--without-libidn2", "--without-nghttp2",
                      "--disable-ldap", "--disable-manual", "--libdir=/usr/lib"),
             pattern="usr/lib/libcurl.so.4"),
@@ -3328,14 +3354,15 @@ PACKAGES = [
                      "-Dapt-support=false", "-Dgir=false", "-Ddocs=false", "-Dapidocs=false", "-Dinstall-docs=false",
                      "-Dman=false", "-Dzstd-support=false", "-Dbash-completion=false", "-Dtools=true"),
             pattern="libappstream.so.5*"),
+    # Vala bindings (vapi): Vala apps such as Disk Usage and Calculator build against them.
     Package("libadwaita", ("glibc", "glib", "gtk", "fribidi", "appstream"),
-            introspect=True,
-            options=("-Dexamples=false", "-Dtests=false", "-Dvapi=false", "-Dintrospection=enabled",
+            introspect=True, host_programs=("valac", "vapigen"),
+            options=("-Dexamples=false", "-Dtests=false", "-Dvapi=true", "-Dintrospection=enabled",
                      "-Ddocumentation=false"),
             pattern="libadwaita-1.so.0*"),
     Package("gtksourceview", ("glibc", "glib", "gtk", "fribidi", "libxml2", "pcre2", "fontconfig", "pango"),
-            introspect=True,
-            options=("-Dvapi=false", "-Dbuild-testsuite=false", "-Dsysprof=false", "-Ddocumentation=false",
+            introspect=True, host_programs=("valac", "vapigen"),
+            options=("-Dvapi=true", "-Dbuild-testsuite=false", "-Dsysprof=false", "-Ddocumentation=false",
                      "-Dintrospection=enabled"),
             pattern="libgtksourceview-5.so.0*"),
     # GnuTLS encrypts the scrollback VTE spills to disk; without it Console warns at every start.
@@ -3398,8 +3425,9 @@ PACKAGES = [
             options=("-Dexamples=false", "-Dtests=false", "-Dutils=true", "-Duseroot=false",
                      "-Dinitscriptdir=", "-Ddisable-mtab=true", "-Denable-io-uring=false"),
             pattern="usr/bin/fusermount3"),
-    Package("gstreamer", ("glibc", "glib"),
-            options=("-Dintrospection=disabled", "-Dtests=disabled", "-Dexamples=disabled", "-Ddoc=disabled",
+    # Introspection: Showtime (Python) and other GStreamer apps use Gst through PyGObject.
+    Package("gstreamer", ("glibc", "glib"), introspect=True,
+            options=("-Dintrospection=enabled", "-Dtests=disabled", "-Dexamples=disabled", "-Ddoc=disabled",
                      "-Dbenchmarks=disabled", "-Dlibunwind=disabled", "-Dlibdw=disabled", "-Dbash-completion=disabled",
                      "-Dnls=disabled", "-Dptp-helper=disabled", "-Dcheck=enabled", "-Dtools=enabled"),
             pattern="libgstreamer-1.0.so.0*"),
@@ -3407,10 +3435,22 @@ PACKAGES = [
     # --all build has already produced every dependency named in its Kiln manifest.
     Package("regreet", ("glibc", "glib", "gtk", "glycin", "gstreamer", "accountsservice", "dbus",
                          "greetd", "cage", "elogind"), kind="custom"),
-    Package("gst-plugins-base", ("glibc", "glib", "gstreamer", "zlib"),
-            # Only the libraries Files needs (pbutils, tag, ...); optional plugins and their dependencies are off.
-            options=("-Dauto_features=disabled", "-Dintrospection=disabled", "-Dexamples=disabled",
-                     "-Dtests=disabled", "-Ddoc=disabled", "-Dnls=disabled", "-Dtools=disabled", "-Dorc=disabled"),
+    Package("gst-plugins-base", ("glibc", "glib", "gstreamer", "zlib", "libogg", "libvorbis", "opus", "libtheora",
+                                 "pango", "alsa-lib", "libdrm", "mesa", "wayland", "wayland-protocols"),
+            introspect=True,
+            # The core plugins media players need (playbin, conversion, Ogg/Vorbis/Opus/Theora, subtitles); the
+            # other codecs come from gst-plugins-good/-bad/-ugly and gst-libav (Kbuild recipes). OpenGL through EGL
+            # on Wayland: GTK 4's video sink (Videos, Camera) needs GStreamer's GL library. No X11.
+            options=("-Dauto_features=disabled", "-Dintrospection=enabled", "-Dexamples=disabled",
+                     "-Dgl=enabled", "-Dgl_api=opengl,gles2", "-Dgl_platform=egl", "-Dgl_winsys=wayland,egl",
+                     "-Dgl-graphene=disabled", "-Dgl-jpeg=disabled", "-Dgl-png=disabled",
+                     "-Dtests=disabled", "-Ddoc=disabled", "-Dnls=disabled", "-Dtools=enabled", "-Dorc=disabled",
+                     *(f"-D{plugin}=enabled" for plugin in (
+                         "app", "audioconvert", "audiomixer", "audiorate", "audioresample", "audiotestsrc",
+                         "compositor", "encoding", "gio", "gio-typefinder", "overlaycomposition", "pbtypes",
+                         "playback", "rawparse", "subparse", "tcp", "typefind", "videoconvertscale", "videorate",
+                         "videotestsrc", "volume", "dsd", "drm", "ogg", "vorbis", "opus", "theora", "pango",
+                         "alsa", "adder"))),
             pattern="libgstpbutils-1.0.so.0*"),
     Package("xdg-desktop-portal", ("glibc", "glib", "json-glib", "fuse3", "gdk-pixbuf",
                                     "gst-plugins-base", "pipewire", "geoclue", "libgudev", "bubblewrap"),
@@ -3434,6 +3474,80 @@ PACKAGES = [
             options=("-Ddocs=false", "-Dextensions=false", "-Dintrospection=false", "-Dpackagekit=false",
                      "-Dselinux=disabled", "-Dcloudproviders=disabled", "-Dtests=none"),
             pattern="usr/bin/nautilus"),
+    # --- The everyday GNOME apps: viewers, players, utilities and the app store ---
+    Package("baobab", ("glibc", "glib", "gtk", "libadwaita"), kind="data", introspect=True,
+            host_programs=("valac",), pattern="usr/bin/baobab"),
+    Package("gnome-calculator", ("glibc", "glib", "gtk", "libadwaita", "gtksourceview", "libsoup", "libxml2",
+                                 "libgee", "mpfr", "gmp", "mpc"),
+            kind="data", introspect=True, host_programs=("valac",),
+            options=("-Ddisable-introspection=true", "-Ddoc=false", "-Dui-tests=false"),
+            pattern="usr/bin/gnome-calculator"),
+    Package("gnome-system-monitor", ("glibc", "glib", "gtk", "libadwaita", "libgtop", "librsvg", "gtkmm-4.0",
+                                     "glibmm-2.68", "cairomm-1.16", "pangomm-2.48", "libsigc++-3.0", "gcc-runtime",
+                                     "catch2"),
+            kind="data", host_programs=("itstool",), options=("-Dsystemd=false", "-Ddevelopment=false"),
+            pattern="usr/bin/gnome-system-monitor"),
+    Package("file-roller", ("glibc", "glib", "gtk", "libadwaita", "json-glib", "libarchive", "libportal"),
+            kind="data",
+            options=("-Dnautilus-actions=disabled", "-Dpackagekit=false", "-Dintrospection=disabled",
+                     "-Dapi_docs=disabled", "-Dlibarchive=enabled", "-Dnotification=enabled"),
+            pattern="usr/bin/file-roller"),
+    Package("gnome-disk-utility", ("glibc", "glib", "gtk3", "libhandy", "libcanberra", "libdvdread", "libnotify",
+                                   "libsecret", "libpwquality", "udisks", "xz", "elogind"),
+            kind="data", options=("-Dlogind=libelogind", "-Dgsd_plugin=false", "-Dman=false"),
+            pattern="usr/bin/gnome-disks"),
+    Package("gnome-calendar", ("glibc", "glib", "gtk", "libadwaita", "evolution-data-server", "libgweather",
+                               "geoclue", "libical", "libsoup", "gsettings-desktop-schemas", "fribidi"),
+            kind="data", pattern="usr/bin/gnome-calendar"),
+    Package("loupe", ("glibc", "glib", "gtk", "libadwaita", "glycin", "libgweather", "lcms2", "libseccomp"),
+            kind="data", rust=True, options=("-Dx11=disabled",), pattern="usr/bin/loupe"),
+    Package("papers", ("glibc", "glib", "gtk", "libadwaita", "poppler", "libarchive", "libtiff", "cairo",
+                       "gdk-pixbuf", "libspelling", "libsecret", "exempi"),
+            kind="data", rust=True,
+            options=("-Dnautilus=false", "-Ddjvu=disabled", "-Dintrospection=disabled", "-Dsysprof=disabled",
+                     "-Ddocumentation=false", "-Duser_doc=false", "-Dtests=false", "-Dkeyring=enabled",
+                     "-Dgtk_unix_print=enabled", "-Dspell_check=enabled", "-Dcomics=enabled", "-Dpdf=enabled",
+                     "-Dtiff=enabled"),
+            pattern="usr/bin/papers"),
+    Package("showtime", ("glibc", "glib", "gtk", "libadwaita", "python", "pygobject", "gstreamer",
+                         "gst-plugins-base", "gst-plugin-gtk4"),
+            kind="data", options=("-Dpython_exec=/usr/bin/python3",), pattern="usr/bin/showtime",
+            patches=(("meson.build", "afb560c060dd6efbb5063f92ca5c084af19809fc4060a2d917836e8078aa4363",
+                      "c7a5fa27044d9c41b9a5e8bb72d2ead012b1d784cdcad871d9fb559444c0b0e0",
+                      "dependency('blueprint-compiler', version: '>= 0.17')",
+                      "find_program('blueprint-compiler', version: '>= 0.17')",
+                      "blueprint-compiler runs on the build machine (build/work/host-blueprint-bin), where the "
+                      "target's pkg-config cannot see it: look for the program instead."),)),
+    Package("decibels", ("glibc", "glib", "gtk", "libadwaita", "gjs", "gstreamer", "gst-plugins-base"),
+            kind="data", host_programs=("tsc",), pattern="usr/bin/org.gnome.Decibels"),
+    Package("snapshot", ("glibc", "glib", "gtk", "libadwaita", "glycin", "gstreamer", "gst-plugins-base",
+                         "gst-plugins-bad", "gst-plugin-gtk4", "lcms2", "libseccomp"),
+            kind="data", rust=True, options=("-Dx11=disabled",), pattern="usr/bin/snapshot"),
+    Package("gnome-software", ("glibc", "glib", "gtk", "libadwaita", "appstream", "flatpak", "ostree", "libxmlb",
+                               "json-glib", "libsoup", "polkit", "libgudev", "gdk-pixbuf",
+                               "gsettings-desktop-schemas"),
+            kind="data",
+            options=("-Dtests=false", "-Dinstalled_tests=false", "-Dman=false", "-Dpackagekit=false",
+                     "-Dpackagekit_autoremove=false", "-Dpolkit=true", "-Deos_updater=false", "-Dfwupd=false",
+                     "-Dflatpak=true", "-Dmalcontent=false", "-Drpm_ostree=false", "-Dwebapps=false",
+                     "-Dhardcoded_foss_webapps=false", "-Dhardcoded_proprietary_webapps=false", "-Dgudev=true",
+                     "-Dapt=false", "-Dsnap=false", "-Dexternal_appstream=false", "-Dgtk_doc=false",
+                     "-Dsysprof=disabled", "-Dmogwai=false", "-Ddkms=false", "-Dsystemd-sysupdate=false",
+                     "-Dopensuse-distro-upgrade=false"),
+            pattern="usr/bin/gnome-software"),
+    # gvfs: phones (MTP), cameras, network shares (SMB, SFTP, NFS, WebDAV), the trash across disks, archives.
+    Package("gvfs", ("glibc", "glib", "dbus", "gsettings-desktop-schemas", "avahi", "fuse3", "gcr", "libarchive",
+                     "libgudev", "libmtp", "libnfs", "libgphoto2", "samba", "libsoup", "libsecret", "libusb",
+                     "libgcrypt", "elogind", "libcap", "udisks", "libxml2"),
+            kind="data",
+            options=("-Dsystemduserunitdir=no", "-Dtmpfilesdir=no", "-Dadmin=false", "-Dafc=false", "-Dafp=false",
+                     "-Darchive=true", "-Dcdda=false", "-Ddnssd=true", "-Dgoa=false", "-Dgoogle=false",
+                     "-Dgphoto2=true", "-Dhttp=true", "-Dmtp=true", "-Dnfs=true", "-Donedrive=false",
+                     "-Dsftp=true", "-Dsmb=true", "-Dudisks2=true", "-Dwsdd=true", "-Dbluray=false",
+                     "-Dfuse=true", "-Dgcr=true", "-Dgcrypt=true", "-Dgudev=true", "-Dkeyring=true",
+                     "-Dlogind=true", "-Dlibusb=true", "-Dman=false", "-Dinstalled_tests=false",
+                     "-Dunit_tests=false", "-Ddevel_utils=false"),
+            pattern="usr/libexec/gvfsd"),
     # --- A real shell: bash with the GNU and procps tools (busybox stays as /bin/sh for system scripts) ---
     Package(
         "ncurses", ("glibc",), kind="cross-autotools", post=ncurses_post,
@@ -4364,6 +4478,13 @@ def main() -> int:
     parser.add_argument("--cache", type=Path, default=Path("build/downloads"))
     parser.add_argument("--output", type=Path, default=Path("build/packages"))
     args = parser.parse_args()
+    # Build-machine tools Meldra builds itself (tools/build_host_tools.py: gperf, itstool, nasm, tsc...) come first
+    # on PATH, as in Kbuild. Not musl, QEMU, the host GObject-Introspection (used only on purpose) or virt-firmware
+    # (a Python virtualenv whose python3 would replace the build machine's).
+    host_bins = [str(path.resolve()) for path in sorted(Path("build/host-tools").glob("*/bin"))
+                 if path.parent.name not in ("musl", "qemu", "gobject-introspection", "gobject-introspection.py313",
+                                                 "virt-firmware")]
+    os.environ["PATH"] = os.pathsep.join([*host_bins, os.environ.get("PATH", "")])
     lock_data = tomllib.loads(args.lock.read_text(encoding="utf-8"))
     locks = lock_data["gnome"]
     for pkg in PACKAGES:
@@ -4423,7 +4544,8 @@ def main() -> int:
                 build_host_blueprint(pin(lock_data, "blueprint-compiler"), args.cache, work)
             if {"gnome-shell", "libadwaita", "budgie-desktop", "budgie-control-center"} & set(args.names):   # SCSS stylesheets
                 build_host_sassc(locks, args.cache, work)
-            if args.all or "nautilus" in args.names:
+            if args.all or {"nautilus", "gnome-calculator", "gnome-calendar", "papers", "showtime",
+                            "decibels"} & set(args.names):   # Blueprint UI files
                 build_host_blueprint(lock_data["host_tools"]["blueprint_compiler"], args.cache, work)
             if "librsvg" in args.names:
                 ensure_host_cargo_c(lock_data["host_tools"]["cargo_c"], args.cache)

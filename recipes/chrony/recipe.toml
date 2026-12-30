@@ -1,0 +1,50 @@
+# Kbuild recipe for chrony, imported from Arch Linux's chrony 4.9-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/chrony). `kbuild build chrony` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "chrony"
+version = "4.9"
+summary = "Lightweight NTP client and server"
+license = "GPL-2.0-only"
+homepage = "https://chrony-project.org/"
+
+[source]
+url = "https://chrony-project.org/releases/chrony-{version}.tar.gz"
+sha256 = "897ede3eb12106ab9f8ca1dbf0c13ca3ab57606eea8b5968ce5ba7b77ee4fb50"
+# The checksum taken from this download of the 4.9 tag archive (Arch checks the git tree instead).
+
+[build]
+script = """
+# chrony's own configure script builds in the source folder only; its man pages need asciidoctor, so only the
+# programs and Meldra's commented configuration are installed.
+cd "$SRC"
+CC="$CC" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" ./configure --prefix=/usr --sysconfdir=/etc --sbindir=/usr/sbin \\
+    --localstatedir=/var --enable-scfilter --with-user=chrony --with-hwclockfile=/etc/adjtime \\
+    --with-pidfile=/run/chrony/chronyd.pid --with-sendmail=/bin/false --without-nss --without-tomcrypt
+make -j"$JOBS" chronyd chronyc
+install -Dm755 chronyd "$DESTDIR/usr/sbin/chronyd"
+install -Dm755 chronyc "$DESTDIR/usr/bin/chronyc"
+install -Dm644 "$RECIPE/files/chrony.conf" "$DESTDIR/etc/chrony.conf"
+install -d "$DESTDIR/var/lib/chrony"
+"""
+# meson, cmake, autotools, make or script.
+system = "script"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = []  # (configure runs in build.script)
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Left out (Meldra has no equivalent): sh.
+# Arch also ships chrony.sysusers, chrony.tmpfiles (copied to files/; install them in post-install if wanted).
+dependencies = ["glibc", "gnutls", "libcap", "libedit", "libseccomp", "nettle"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/chronyc", "usr/sbin/chronyd"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

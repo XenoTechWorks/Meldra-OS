@@ -1,0 +1,36 @@
+# Kbuild recipe for poppler, imported from Arch Linux's poppler 26.12.0-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/poppler). `kbuild build poppler` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "poppler"
+version = "26.12.0"
+summary = "PDF rendering library based on xpdf 3.0"
+license = "GPL-2.0-only AND GPL-3.0-or-later AND HPND-sell-variant AND LGPL-2.0-or-later AND LGPL-2.1-or-later AND MIT"
+homepage = "https://poppler.freedesktop.org/"
+
+[source]
+url = "https://poppler.freedesktop.org/poppler-{version}.tar.xz"
+sha256 = "1c15f3b4ce790e30bc3c4d32d98efb068a4d48701820ea377d257ced083be024"
+# The checksum taken from this download of the poppler-26.12.0?signed tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "cmake"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["-DENABLE_UNSTABLE_API_ABI_HEADERS=ON", "-DENABLE_GTK_DOC=OFF", "-DENABLE_QT5=OFF", "-DENABLE_QT6=OFF", "-DENABLE_BOOST=OFF", "-DENABLE_GPGME=OFF", "-DENABLE_LIBCURL=ON", "-DENABLE_NSS3=ON", "-DBUILD_GTK_TESTS=OFF", "-DBUILD_CPP_TESTS=OFF", "-DBUILD_QT5_TESTS=OFF", "-DBUILD_QT6_TESTS=OFF", "-DBUILD_MANUAL_TESTS=OFF", "-DENABLE_GLIB=ON", "-DENABLE_GOBJECT_INTROSPECTION=OFF", "-DENABLE_CPP=ON", "-DENABLE_LIBOPENJPEG=openjpeg2", "-DENABLE_DCTDECODER=libjpeg", "-DENABLE_UTILS=ON", "-DENABLE_LCMS=ON"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: openjpeg2, gpgmepp, freetype2 (`kbuild import --with-dependencies poppler` imports them too).
+dependencies = ["glibc", "libjpeg-turbo", "gcc-runtime", "cairo", "fontconfig", "freetype", "lcms2", "nss", "nspr", "curl", "libpng", "zlib", "libtiff", "glib", "openjpeg2", "brotli", "harfbuzz"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/libpoppler-glib.so.8", "usr/bin/pdftoppm"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

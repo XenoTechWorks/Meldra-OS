@@ -1,0 +1,36 @@
+# Kbuild recipe for ostree, imported from Arch Linux's ostree 2026.6-2
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/ostree). `kbuild build ostree` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "ostree"
+version = "2026.6"
+summary = "Operating system and container binary deployment and upgrades"
+license = "LGPL-2.0-or-later"
+homepage = "https://ostreedev.github.io/ostree/"
+
+[source]
+url = "https://github.com/ostreedev/ostree/releases/download/v{version}/libostree-{version}.tar.xz"
+sha256 = "164b8226aea6a0e6601036de02a5e3b62307bae25890ed557fb4e19020bd5974"
+# The checksum taken from this download of the v2026.6 tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Extra options for the build system.
+options = ["--with-curl", "--without-soup", "--without-soup3", "--with-openssl", "--without-libsystemd", "--without-avahi", "--with-gpgme", "--disable-gtk-doc", "--disable-man", "--disable-introspection", "--without-selinux", "--with-builtin-grub2-mkconfig", "--without-dracut", "--without-mkinitcpio", "--disable-static", "--without-composefs"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Left out (Meldra has no equivalent): sh, systemd-libs.
+# Not on Meldra yet, so not listed: composefs, libsodium (`kbuild import --with-dependencies ostree` imports them too).
+dependencies = ["glibc", "fuse3", "gcc-runtime", "libgpg-error", "util-linux", "zlib", "curl", "glib", "gpgme", "libarchive", "openssl", "xz"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = ["e2fsprogs"]
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/ostree", "usr/bin/rofiles-fuse"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

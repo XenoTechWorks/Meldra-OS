@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = glibc
+
+[Action]
+Description = Marking cronie for restart after libc upgrade...
+When = PostTransaction
+Exec = /usr/bin/systemctl set-property --runtime cronie.service Markers=needs-restart

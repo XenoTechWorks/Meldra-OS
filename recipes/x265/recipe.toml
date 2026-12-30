@@ -1,0 +1,35 @@
+# Kbuild recipe for x265, imported from Arch Linux's x265 4.4-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/x265). `kbuild build x265` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "x265"
+version = "4.4"
+summary = "Open Source H265/HEVC video encoder"
+license = "GPL-2.0-or-later"
+homepage = "https://www.x265.org/"
+
+[source]
+url = "https://github.com/Multicorewareinc/x265/archive/{version}.tar.gz"
+sha256 = "735c08d435ae94755d1d78da54ba3b42224c33d309b82083f2c634afd36dc10d"
+# The checksum taken from this download of the 4.4 tag archive (Arch checks the git tree instead).
+
+[build]
+subdirectory = "source"
+# meson, cmake, autotools, make or script.
+system = "cmake"
+
+# Extra options for the build system.
+options = ["-DENABLE_SHARED=ON", "-DENABLE_CLI=OFF", "-DENABLE_PIC=ON", "-DENABLE_ASSEMBLY=ON", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5", "-DENABLE_HDR10_PLUS=OFF"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "gcc-runtime"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/libx265.so"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

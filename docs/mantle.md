@@ -31,7 +31,7 @@ reported and nothing is changed.
 |---|---|---|
 | `[system]` | `hostname`, `timezone`, `keyboard` | `/etc/hostname` and `/etc/hosts`; `/etc/localtime`; the console keymap, the login screen's and the session's layout, and GNOME's input sources |
 | `[boot]` | `timeout`, `show-menu`, `kernel-options`, `previous-kernel`, `recovery`, `fallback`, `other-systems`, `firmware-settings` | `\EFI\Meldra\grub.cfg` on the EFI system partition (and the removable-media copy) |
-| `[services]` | `networkmanager`, `bluetooth` | Hearth's `/etc/meldra/services` (a service turned off waits in `services.off`) |
+| `[services]` | `networkmanager`, `bluetooth`, `time-sync`, `firewall`, `local-discovery`, `printing`, `cron`, `ssh-server` (off by default) | Hearth's `/etc/meldra/services` (a service turned off waits in `services.off`); turning `ssh-server` off also closes port 22 |
 | `[updates]` | `repository` | `/etc/meldra/update.conf`, which Kiln reads |
 
 The settings, their types, defaults and explanations are one table in `mantle/model.py`; the file, the checks and

@@ -144,12 +144,15 @@ def service_changes(root: Path, configuration: Configuration) -> list[Change]:
         if current == wanted:
             continue
 
-        def apply(on: Path = on, off: Path = off, wanted: bool = wanted) -> None:
+        def apply(on: Path = on, off: Path = off, wanted: bool = wanted, file: str = file) -> None:
             source, target = (off, on) if wanted else (on, off)
             target.parent.mkdir(parents=True, exist_ok=True)
             if target.exists():
                 target.unlink()
             shutil.move(source, target)
+            if file == SERVICE_FILES["ssh-server"] and not wanted:
+                # The SSH server opened port 22 while it ran (init/gnome-services/70-sshd.service): close it.
+                (root / "etc/nftables.d/sshd.nft").unlink(missing_ok=True)
 
         changes.append(Change(f"services.{key}", "on" if current else "off", "on" if wanted else "off", apply,
                               note="from the next start"))

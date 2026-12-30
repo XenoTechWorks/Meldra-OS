@@ -1,0 +1,35 @@
+# Kbuild recipe for openjpeg2, imported from Arch Linux's openjpeg2 2.5.4-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/openjpeg2). `kbuild build openjpeg2` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "openjpeg2"
+version = "2.5.4"
+summary = "An open source JPEG 2000 codec, version 2.5.4"
+license = "BSD-2-Clause AND MIT"
+homepage = "https://github.com/uclouvain/openjpeg"
+
+[source]
+url = "https://github.com/uclouvain/openjpeg/archive/v{version}.tar.gz"
+sha256 = "a695fbe19c0165f295a8531b1e4e855cd94d0875d2f88ec4b61080677e27188a"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "cmake"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["-DBUILD_SHARED_LIBS=ON", "-DBUILD_STATIC_LIBS=OFF", "-DBUILD_DOC=OFF", "-DBUILD_CODEC=OFF"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "libpng", "libtiff", "lcms2"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/libopenjp2.so.7"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

@@ -1,0 +1,35 @@
+# Kbuild recipe for gdbm, imported from Arch Linux's gdbm 1.26-2
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/gdbm). `kbuild build gdbm` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "gdbm"
+version = "1.26"
+summary = "GNU database library"
+license = "GPL-3.0-or-later"
+homepage = "https://www.gnu.org/software/gdbm/gdbm.html"
+
+[source]
+url = "https://ftp.gnu.org/gnu/gdbm/gdbm-{version}.tar.gz"
+sha256 = "6a24504a14de4a744103dcb936be976df6fbe88ccff26065e54c1c47946f4a5e"
+# The checksum taken from this download of the release archive (Arch builds from the git tag v1.26, so its checksum cannot be compared).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Extra options for the build system.
+options = ["--enable-libgdbm-compat"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Left out (Meldra has no equivalent): sh.
+dependencies = ["glibc", "readline"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/gdbm_dump", "usr/bin/gdbm_load", "usr/bin/gdbmtool"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

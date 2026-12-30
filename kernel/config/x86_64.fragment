@@ -393,3 +393,37 @@ CONFIG_MEDIA_SUPPORT=m
 CONFIG_MEDIA_USB_SUPPORT=y
 CONFIG_MEDIA_CAMERA_SUPPORT=y
 CONFIG_USB_VIDEO_CLASS=m
+
+# --- FUSE: Flatpak's document portal, gvfs's mount of network shares and phones, AppImages ---
+CONFIG_FUSE_FS=y
+CONFIG_CUSE=m
+
+# --- Firewall: nftables (the firewall service) and iptables on top of it ---
+CONFIG_NF_TABLES=y
+CONFIG_NF_TABLES_INET=y
+CONFIG_NF_TABLES_IPV4=y
+CONFIG_NF_TABLES_IPV6=y
+CONFIG_NF_TABLES_NETDEV=y
+CONFIG_NFT_CT=y
+CONFIG_NFT_LOG=m
+CONFIG_NFT_LIMIT=m
+CONFIG_NFT_REJECT=y
+CONFIG_NFT_REJECT_INET=y
+CONFIG_NFT_FIB_INET=m
+CONFIG_NFT_FIB_IPV4=m
+CONFIG_NFT_FIB_IPV6=m
+CONFIG_NFT_NAT=m
+CONFIG_NFT_MASQ=m
+CONFIG_NFT_COMPAT=m
+CONFIG_NETFILTER_XTABLES_COMPAT=y
+CONFIG_NF_REJECT_IPV4=y
+CONFIG_NF_REJECT_IPV6=y
+CONFIG_NETFILTER_XT_NAT=m
+CONFIG_NF_NAT=m
+
+# --- VPNs: WireGuard (NetworkManager and wg-quick) and TUN devices (OpenVPN and others) ---
+CONFIG_WIREGUARD=m
+CONFIG_TUN=m
+
+# --- Windows and NAS shares mounted by the kernel (mount -t cifs); Files uses gvfs instead ---
+CONFIG_CIFS=m

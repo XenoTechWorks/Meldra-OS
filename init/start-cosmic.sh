@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # greetd runs this for a COSMIC login (as the user, after PAM). Like start-gnome: a UTF-8 locale, a log of the
 # session, and a session D-Bus; cosmic-session-inner then starts audio and hands over to COSMIC.
-export LANG=C.UTF-8
-export LC_ALL=C.UTF-8
+# The language chosen in Settings, and Flatpak apps in the app grid: see session-common.sh.
+. /usr/libexec/meldra/session-common
 export XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP=COSMIC
 export XDG_SESSION_DESKTOP=COSMIC

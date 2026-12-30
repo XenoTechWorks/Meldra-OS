@@ -198,6 +198,20 @@ def sysroot_flags(sysroot: Path) -> list[str]:
 STATIC_CXX_RUNTIME = ["-static-libstdc++", "-static-libgcc"]
 
 
+HOST_TOOLS = Path(__file__).resolve().parent.parent / "build/host-tools"
+
+
+def host_tool_paths() -> list[str]:
+    """build/host-tools/<tool>/bin folders (tools/build_host_tools.py builds what is missing). Not musl, QEMU, the
+    host GObject-Introspection (used only on purpose) or virt-firmware, a Python virtualenv whose python3 would
+    replace the build machine's."""
+    if not HOST_TOOLS.is_dir():
+        return []
+    return [str(path) for path in sorted(HOST_TOOLS.glob("*/bin")) if path.is_dir()
+            and path.parent.name not in ("musl", "qemu", "gobject-introspection", "gobject-introspection.py313",
+                                         "virt-firmware")]
+
+
 def environment(recipe: Recipe, sysroot: Path, jobs: int) -> dict[str, str]:
     root = str(sysroot.resolve())
     flags = " ".join(sysroot_flags(sysroot))
@@ -209,6 +223,13 @@ def environment(recipe: Recipe, sysroot: Path, jobs: int) -> dict[str, str]:
         "PKG_CONFIG_LIBDIR": f"{root}/usr/lib/pkgconfig:{root}/usr/lib64/pkgconfig:{root}/usr/share/pkgconfig",
         "GETTEXTDATADIRS": f"{root}/usr/share/gettext",
         "SYSROOT": root, "JOBS": str(jobs), "MAKEFLAGS": f"-j{jobs}",
+        # Build-machine tools Meldra builds for itself (nasm, blueprint-compiler, gdbus-codegen...) come first.
+        "PATH": os.pathsep.join([*host_tool_paths(), os.environ.get("PATH", "")]),
+        # Pure-Python modules build scripts import (pyparsing for Flatpak), from tools/build_host_tools.py.
+        "PYTHONPATH": os.pathsep.join(filter(None, [str(HOST_TOOLS / "python-modules"),
+                                                     os.environ.get("PYTHONPATH", "")])),
+        # Pure-Perl modules (Parse::Yapp for Samba's IDL compiler).
+        "PERL5LIB": os.pathsep.join(filter(None, [str(HOST_TOOLS / "perl-modules"), os.environ.get("PERL5LIB", "")])),
         "LC_ALL": "C", "SOURCE_DATE_EPOCH": "1700000000",
         # Some builds ask git for a version (btop does); stop git from finding the repository the build folder
         # happens to sit in (a Meldra checkout), which would stamp that repository's commit into the program.
@@ -318,7 +339,8 @@ def run_build_system(recipe: Recipe, source: Path, work: Path, stage: Path, sysr
         step("running post-install")
         script = work / "post-install.sh"
         script.write_text("set -eu\n" + recipe.post_install, encoding="utf-8")
-        log.run(["sh", str(script)], stage, {**env, "SRC": str(source), "DESTDIR": str(stage)})
+        log.run(["sh", str(script)], stage, {**env, "SRC": str(source), "DESTDIR": str(stage),
+                                             "RECIPE": str(recipe.directory.resolve())})
 
 
 def relocate_sysroot_paths(stage: Path, sysroot: Path, log: Log) -> None:
@@ -473,6 +495,18 @@ def seal(recipe: Recipe, stage: Path, sysroot: Path, packages: Local | Repositor
     return warnings
 
 
+def relative_symlinks(stage: Path, log: Log) -> None:
+    """Kiln refuses absolute symlinks in a package (they could point outside the root it installs into): make
+    each one relative to where it sits, so /usr/bin/x -> /usr/sbin/y becomes ../sbin/y."""
+    for link in sorted(stage.rglob("*")):
+        if link.is_symlink() and os.readlink(link).startswith("/"):
+            target = os.readlink(link)
+            relative = os.path.relpath(stage / target.lstrip("/"), link.parent)
+            link.unlink()
+            link.symlink_to(relative)
+            log.write(f"symlink made relative: {link.relative_to(stage)} -> {relative} (was {target})\n")
+
+
 def strip_debug(stage: Path, log: Log) -> None:
     for path in sorted(stage.rglob("*")):
         if is_elf(path) and not path.name.endswith((".ko", ".efi", ".o")):
@@ -535,6 +569,7 @@ def build(recipe: Recipe, settings: Settings) -> Path:
         env = environment(recipe, work / "sysroot", settings.jobs)
         run_build_system(recipe, source, work, stage, work / "sysroot", env, settings.jobs, log)
         relocate_sysroot_paths(stage, work / "sysroot", log)
+        relative_symlinks(stage, log)
         step("checking the package")
         for warning in seal(recipe, stage, work / "sysroot", settings.packages):
             tui.warning(warning)

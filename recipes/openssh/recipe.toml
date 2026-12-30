@@ -1,0 +1,45 @@
+# Kbuild recipe for openssh, imported from Arch Linux's openssh 10.6p2-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/openssh). `kbuild build openssh` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "openssh"
+version = "10.7p1"
+summary = "SSH protocol implementation for remote login, command execution and file transfer"
+license = "0BSD AND BSD-2-Clause AND BSD-3-Clause AND ISC AND LicenseRef-Public-Domain AND MIT"
+homepage = "https://www.openssh.com/portable.html"
+
+[source]
+url = "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-{version}.tar.gz"
+sha256 = "16f91007ae0b9730bafaa2d5f2ecf085e03e815d2c4283c325b4bfbb20d12460"
+# The checksum matches the BLAKE2B checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Extra options for the build system.
+options = ["--sysconfdir=/etc/ssh", "--libexecdir=/usr/lib/ssh", "--with-pam", "--with-kerberos5=/usr",
+           "--with-libedit", "--with-ssl-engine", "--with-privsep-user=nobody", "--with-privsep-path=/var/empty",
+           "--with-pid-dir=/run", "--with-default-path=/usr/local/sbin:/usr/local/bin:/usr/bin",
+           "--without-zlib-version-check", "--disable-strip",
+           # The build machine's libmd (SHA-2) would be found; OpenSSL's are used instead.
+           "ac_cv_search_SHA256Update=no", "ac_cv_func_SHA256Update=no"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Arch also ships 99-archlinux.conf, openssh.tmpfiles, sshdgenkeys.service, 10-openssh-mark-sshd-for-restart.hook, 70-openssh-restart-sshd.hook, sshd.service, sshd@.service, ssh-agent.service, ssh-agent.socket, sshd.pam, LICENSE (copied to files/; install them in post-install if wanted).
+dependencies = ["glibc", "krb5", "libxcrypt", "openssl", "linux-pam", "zlib", "libedit"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []  # no FIDO security keys yet (libfido2)
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/scp", "usr/bin/sftp", "usr/bin/ssh", "usr/bin/ssh-add", "usr/bin/ssh-agent"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = """
+install -Dm644 "$RECIPE/files/sshd.pam" "$DESTDIR/etc/pam.d/sshd"
+mkdir -p "$DESTDIR/var/empty"
+# ssh-keysign is setuid only for host-based authentication, which is off; without the bit it is harmless.
+chmod 0755 "$DESTDIR/usr/lib/ssh/ssh-keysign"
+"""

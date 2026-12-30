@@ -154,11 +154,11 @@ prepare() {
 
   # Fix regex super-linear cache countdown before the 64-bit cleanup:
   # https://github.com/Perl/perl5/commit/568e6fd238867bb9e99fa3f47cba3169009239e0
-  git cherry-pick -n 568e6fd238867bb9e99fa3f47cba3169009239e0
+  # (Meldra: applied by Kbuild from recipes/perl/patches/01-regex-cache-countdown.patch)
 
   # Fix potential regex super-linear cache OOB access on very large matches:
   # https://github.com/Perl/perl5/commit/54cf3d44cbbedd17d774e9a37921963e8fd5d0cb
-  git cherry-pick -n 54cf3d44cbbedd17d774e9a37921963e8fd5d0cb
+  # (Meldra: applied by Kbuild from recipes/perl/patches/02-regex-cache-oob.patch)
 
   # reproducible patchlevel_date
   [ -n "${SOURCE_DATE_EPOCH}" ] && touch -h -d @$SOURCE_DATE_EPOCH patchlevel.h
@@ -171,7 +171,9 @@ build() {
   cp ../config.over .
 
   export TZ=UTC
-  ./Configure -des -Dusethreads -Duseshrplib -Doptimize="${CFLAGS}" \
+  # Meldra: Meldra's compiler and its sysroot's libraries, not the build machine's.
+  sysroot=$(printf %s "$CC" | sed -n 's/.*--sysroot=\([^ ]*\).*/\1/p')
+  ./Configure -des -Dcc="$CC" -Dld="$CC" -Dlibpth="$sysroot/usr/lib $sysroot/usr/lib64" -Dusethreads -Duseshrplib -Doptimize="${CFLAGS}" \
     -Dprefix=/usr -Dvendorprefix=/usr \
     -Dprivlib=/usr/share/perl5/core_perl \
     -Darchlib=/usr/lib/perl5/$_baseversion/core_perl \
@@ -185,7 +187,7 @@ build() {
     -Dinc_version_list=none \
     -Dman1ext=1perl -Dman3ext=3perl \
     -Dlddlflags="-shared ${LDFLAGS}" -Dldflags="${LDFLAGS}" \
-    -Dloclibpth="/usr/lib/db5.3" -Dlocincpth="/usr/include/db5.3"
+    -Dloclibpth=" " -Dlocincpth=" "
   make
 }
 

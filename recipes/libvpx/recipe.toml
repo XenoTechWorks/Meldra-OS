@@ -1,0 +1,53 @@
+# Kbuild recipe for libvpx. `kbuild build libvpx` turns it into libvpx-1.17.0.kiln.
+# Every setting is explained beside it; settings you do not need can stay as they are or be deleted.
+
+[package]
+name = "libvpx"
+version = "1.17.0"
+# One line about what it is.
+summary = "VP8 and VP9 video codec library"
+# The licence as an SPDX expression, such as "GPL-2.0-or-later".
+license = "BSD-3-Clause"
+homepage = ""
+
+[source]
+# The release archive. {version} is replaced by package.version, so a new release usually only needs the
+# version and the checksum changed (`kbuild bump libvpx NEW-VERSION` does both).
+url = "https://github.com/webmproject/libvpx/archive/refs/tags/v{version}.tar.gz"
+sha256 = "1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a"
+
+[build]
+script = """
+# libvpx's configure is not GNU autoconf: no --host/--build, and it builds in its own folder.
+mkdir -p "$BUILD" && cd "$BUILD"
+CC="$CC" CXX="$CXX" "$SRC/configure" --prefix=/usr --libdir=/usr/lib --enable-shared --disable-static \
+    --enable-pic --enable-vp8 --enable-vp9 --enable-vp9-highbitdepth --enable-postproc --enable-runtime-cpu-detect \
+    --disable-install-docs --disable-install-srcs --disable-examples --disable-tools --disable-docs --disable-unit-tests
+make -j"$JOBS"
+make install DIST_DIR="$DESTDIR/usr"
+"""
+# meson, cmake, autotools, make or script. Every system builds against a sysroot made only of Meldra's own
+# packages, never the build machine's libraries, and installs into the package with prefix /usr.
+system = "script"
+
+# Extra arguments for the build system: meson -D options, cmake -D options, configure --flags, or make variables.
+# {destdir} stands for the package directory being filled and {sysroot} for the build sysroot.
+options = []
+
+# Extra arguments for the install step only (make variables such as MANDIR={destdir}/usr/share/man).
+install-arguments = []
+
+# Packages needed to run libvpx; they are also put in the build sysroot. glibc is always there.
+dependencies = ["glibc", "gcc-runtime"]
+
+# Packages needed only while building (headers, code generators' libraries).
+build-dependencies = []
+
+# Extra environment variables for the build. {sysroot} is replaced by the sysroot's path.
+environment = {}
+
+# Files that must be in the finished package; the build fails if one is missing.
+expect = ["usr/lib/libvpx.so.12"]
+
+# Shell commands run after installing, in the package directory $DESTDIR (to add a config file, say).
+post-install = ""

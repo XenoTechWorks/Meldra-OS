@@ -55,6 +55,34 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
   replaces the builder's home directory with a neutral path of the same length; the kernel says
   `meldra@meldra-build`; image assembly fails if a trace remains.
 
+### Day-one basics
+
+What people reach for in the first hour, on every desktop. Checked on the GNOME live ISO in QEMU on 2026-12-30.
+
+- [x] Everyday apps: Image Viewer (Loupe), Videos (Showtime), Music (Decibels), Document Viewer (Papers), Archive
+  Manager (File Roller), Calculator, Calendar, Disks, Disk Usage Analyzer, System Monitor, Camera (Snapshot).
+- [x] Flatpak with Flathub (the catalogue loads: 3,607 apps), and GNOME Software to browse and install apps.
+  Installing an app was not tried in the VM.
+- [x] Media codecs: GStreamer's good, bad and ugly plugins and gst-libav on FFmpeg (H.264, H.265, VP8/9, AAC,
+  MP3...), dav1d for AV1, and the GTK 4 video sink.
+  - [ ] Hardware video decoding: Mesa's VA-API drivers (and Intel's media driver).
+- [x] Phones (MTP), cameras, Windows and NAS shares (SMB), NFS, SFTP and the trash in Files, through gvfs (its
+  backends are installed and gvfsd runs; no phone or share tried yet).
+- [x] Network time (chrony, synchronised in the VM), local network discovery (Avahi: `meldra.local` resolves),
+  printing (CUPS's full server, cups-filters, cups-browsed, cups-pk-helper for Settings, Ghostscript, Gutenprint),
+  cron and logrotate, as Hearth services, each a switch in Mantle. No real printer tried yet.
+- [x] Every UTF-8 language compiled into the image (325); the session follows the language and formats chosen in
+  Settings, else `/etc/locale.conf`.
+- [x] A firewall on by default (nftables: incoming connections refused except replies, ping, mDNS and DHCPv6);
+  iptables on top of nftables for programs that expect it; `/etc/services` and `/etc/protocols`.
+- [x] SSH client and server (the server off until `ssh-server = true` in Mantle; it makes its host keys and
+  opens port 22), git, GnuPG with pinentry, manual pages (`man`), make, Perl.
+- [x] WireGuard tools, OpenVPN with its NetworkManager plugin (and its GNOME Settings page), power profiles
+  (power-profiles-daemon, `balanced` by default). No VPN connection tried yet.
+- [ ] A C compiler on the installed system: `sudo kiln -S gcc` (binutils, gcc 15.2.0 for C and C++); glibc's
+  headers already stay on the images.
+- [ ] 32-bit libraries for Steam and Wine: needs an i686 build of glibc, Mesa and their dependencies.
+
 ### M1 — Accessibility, website, login, boot output
 
 - [x] Orca and screen-reader acceptance tests on top of the active AT-SPI bridge (`make orca-smoke`).

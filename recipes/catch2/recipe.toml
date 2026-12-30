@@ -1,0 +1,44 @@
+# Kbuild recipe for catch2. `kbuild build catch2` turns it into catch2-3.16.1.kiln.
+# Every setting is explained beside it; settings you do not need can stay as they are or be deleted.
+
+[package]
+name = "catch2"
+version = "3.16.1"
+# One line about what it is.
+summary = "C++ test framework (needed to configure GNOME System Monitor)"
+# The licence as an SPDX expression, such as "GPL-2.0-or-later".
+license = "BSL-1.0"
+homepage = ""
+
+[source]
+# The release archive. {version} is replaced by package.version, so a new release usually only needs the
+# version and the checksum changed (`kbuild bump catch2 NEW-VERSION` does both).
+url = "https://github.com/catchorg/Catch2/archive/refs/tags/v{version}.tar.gz"
+sha256 = "d16bd1b8b2364918bd472cb216394acb93bde6784890df0d91bccfb3f28d777d"
+
+[build]
+# meson, cmake, autotools, make or script. Every system builds against a sysroot made only of Meldra's own
+# packages, never the build machine's libraries, and installs into the package with prefix /usr.
+system = "meson"
+
+# Extra arguments for the build system: meson -D options, cmake -D options, configure --flags, or make variables.
+# {destdir} stands for the package directory being filled and {sysroot} for the build sysroot.
+options = ["-Dtests=false"]
+
+# Extra arguments for the install step only (make variables such as MANDIR={destdir}/usr/share/man).
+install-arguments = []
+
+# Packages needed to run catch2; they are also put in the build sysroot. glibc is always there.
+dependencies = ["glibc"]
+
+# Packages needed only while building (headers, code generators' libraries).
+build-dependencies = []
+
+# Extra environment variables for the build. {sysroot} is replaced by the sysroot's path.
+environment = {}
+
+# Files that must be in the finished package; the build fails if one is missing.
+expect = ["usr/lib/pkgconfig/catch2-with-main.pc"]
+
+# Shell commands run after installing, in the package directory $DESTDIR (to add a config file, say).
+post-install = ""

@@ -1,0 +1,38 @@
+# Kbuild recipe for cups-pk-helper, imported from Arch Linux's cups-pk-helper 0.2.7-2
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/cups-pk-helper). `kbuild build cups-pk-helper` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "cups-pk-helper"
+version = "0.2.7"
+summary = "Lets Settings add and manage printers (CUPS administration through polkit)"
+license = "GPL-2.0-or-later"
+homepage = "https://www.freedesktop.org/software/cups-pk-helper/releases/"
+
+[source]
+url = "https://www.freedesktop.org/software/cups-pk-helper/releases/cups-pk-helper-{version}.tar.xz"
+sha256 = "66070ddb448fe9fcee76aa26be2ede5a80f85563e3a4afd59d2bfd79fbe2e831"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "meson"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: libcups (`kbuild import --with-dependencies cups-pk-helper` imports them too).
+dependencies = ["glibc", "polkit", "glib", "cups"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/libexec/cups-pk-helper-mechanism"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = """
+# Hearth has no systemd: D-Bus starts the helper itself.
+sed -i '/^SystemdService=/d' usr/share/dbus-1/system-services/*.service
+"""

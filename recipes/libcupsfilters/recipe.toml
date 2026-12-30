@@ -1,0 +1,36 @@
+# Kbuild recipe for libcupsfilters, imported from Arch Linux's libcupsfilters 2.2.1.r108.g3bf18925-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libcupsfilters). `kbuild build libcupsfilters` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libcupsfilters"
+version = "2.1.1"
+summary = "OpenPrinting CUPS Filters - contains all the code of the filters of the former cups-filters package as library functions"
+license = "Apache-2.0 WITH LLVM-exception"
+homepage = "https://github.com/OpenPrinting/libcupsfilters"
+
+[source]
+url = "https://github.com/OpenPrinting/libcupsfilters/releases/download/{version}/libcupsfilters-{version}.tar.xz"
+sha256 = "6c303e36cfde05a6c88fb940c62b6a18e7cdbfb91f077733ebc98f104925ce36"
+# The checksum taken from this download of the 3bf18925e58adffe008a155733708e26481640fc tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--disable-mutool", "--disable-static", "--with-test-font-path=/dev/null", "--disable-exif"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: libcups, libexif, pdfio (`kbuild import --with-dependencies libcupsfilters` imports them too).
+dependencies = ["glibc", "cups", "poppler", "qpdf", "libjpeg-turbo", "libpng", "libtiff", "lcms2", "fontconfig", "freetype", "dbus", "gcc-runtime"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/libcupsfilters.so.2"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

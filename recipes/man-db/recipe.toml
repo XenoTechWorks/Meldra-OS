@@ -1,0 +1,37 @@
+# Kbuild recipe for man-db, imported from Arch Linux's man-db 2.13.3-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/man-db). `kbuild build man-db` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "man-db"
+version = "2.13.3"
+summary = "A utility for reading man pages"
+license = "GPL-2.0-or-later AND GPL-3.0-or-later"
+homepage = "https://gitlab.com/man-db/man-db"
+
+[source]
+url = "https://download-mirror.savannah.gnu.org/releases/man-db/man-db-{version}.tar.xz"
+sha256 = "7c10ac705433c740af91264fc29eee471090ead63a408541ab9736284a8c9deb"
+# The checksum matches the SHA512 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--with-db=gdbm", "--disable-setuid", "--enable-cache-owner=root", "--enable-mandirs=GNU", "--with-systemdtmpfilesdir=no", "--with-systemdsystemunitdir=no", "--without-libseccomp"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: gdbm, groff, libpipeline (`kbuild import --with-dependencies man-db` imports them too).
+# Arch also ships man-db-remove-cache.hook (copied to files/; install them in post-install if wanted).
+dependencies = ["glibc", "zlib", "less", "libpipeline", "gdbm", "groff"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/man", "usr/bin/apropos", "usr/bin/mandb"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

@@ -1,0 +1,35 @@
+# Kbuild recipe for lzo, imported from Arch Linux's lzo 2.10-5
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/lzo). `kbuild build lzo` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "lzo"
+version = "2.10"
+summary = "LZO compression library (OpenVPN's older compression)"
+license = "GPL-2.0-or-later"
+homepage = "https://www.oberhumer.com/opensource/lzo"
+
+[source]
+url = "https://www.oberhumer.com/opensource/lzo/download/lzo-{version}.tar.gz"
+sha256 = "c0f892943208266f9b6543b3ae308fab6284c5c90e627931446fb49b4221a072"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--enable-shared", "--disable-static"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/liblzo2.so.2"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

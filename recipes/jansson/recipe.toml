@@ -1,0 +1,34 @@
+# Kbuild recipe for jansson, imported from Arch Linux's jansson 2.15.1-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/jansson). `kbuild build jansson` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "jansson"
+version = "2.15.1"
+summary = "C library for encoding, decoding and manipulating JSON data"
+license = "MIT"
+homepage = "https://www.digip.org/jansson/"
+
+[source]
+url = "https://github.com/akheron/jansson/releases/download/v{version}/jansson-{version}.tar.gz"
+sha256 = "0c7114dc0b2d22a670724a1f95922029d7077c19dbf79a584cb8084d2f267f2f"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

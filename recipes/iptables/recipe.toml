@@ -1,0 +1,44 @@
+# Kbuild recipe for iptables. `kbuild build iptables` turns it into iptables-1.8.13.kiln.
+# Every setting is explained beside it; settings you do not need can stay as they are or be deleted.
+
+[package]
+name = "iptables"
+version = "1.8.13"
+# One line about what it is.
+summary = "Legacy firewall commands (iptables, ip6tables), on nf_tables"
+# The licence as an SPDX expression, such as "GPL-2.0-or-later".
+license = "GPL-2.0-or-later"
+homepage = ""
+
+[source]
+# The release archive. {version} is replaced by package.version, so a new release usually only needs the
+# version and the checksum changed (`kbuild bump iptables NEW-VERSION` does both).
+url = "https://www.netfilter.org/pub/iptables/iptables-{version}.tar.xz"
+sha256 = "1afcd33da9e8f913ace6a2126788162e207e26f5d5e29c6573c0e581ffc58b99"
+
+[build]
+# meson, cmake, autotools, make or script. Every system builds against a sysroot made only of Meldra's own
+# packages, never the build machine's libraries, and installs into the package with prefix /usr.
+system = "autotools"
+
+# Extra arguments for the build system: meson -D options, cmake -D options, configure --flags, or make variables.
+# {destdir} stands for the package directory being filled and {sysroot} for the build sysroot.
+options = ["--enable-nftables", "--disable-static", "--with-xtlibdir=/usr/lib/xtables"]
+
+# Extra arguments for the install step only (make variables such as MANDIR={destdir}/usr/share/man).
+install-arguments = []
+
+# Packages needed to run iptables; they are also put in the build sysroot. glibc is always there.
+dependencies = ["glibc", "libmnl", "libnftnl", "libnfnetlink", "libnetfilter_conntrack"]
+
+# Packages needed only while building (headers, code generators' libraries).
+build-dependencies = []
+
+# Extra environment variables for the build. {sysroot} is replaced by the sysroot's path.
+environment = {}
+
+# Files that must be in the finished package; the build fails if one is missing.
+expect = ["usr/sbin/iptables-nft", "usr/sbin/ip6tables-nft"]
+
+# Shell commands run after installing, in the package directory $DESTDIR (to add a config file, say).
+post-install = ""

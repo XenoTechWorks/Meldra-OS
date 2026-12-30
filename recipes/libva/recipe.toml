@@ -1,0 +1,35 @@
+# Kbuild recipe for libva, imported from Arch Linux's libva 2.24.1-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libva). `kbuild build libva` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libva"
+version = "2.24.1"
+summary = "Video Acceleration (VA) API for Linux"
+license = "MIT"
+homepage = "https://intel.github.io/libva/"
+
+[source]
+url = "https://github.com/intel/libva/archive/{version}.tar.gz"
+sha256 = "0b4a3649ee8d683b9cce2ef094df4fb039d276c0cef7e49337c43d3b297b9f42"
+# The checksum taken from this download of the 2.24.1 tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "meson"
+
+# Extra options for the build system.
+options = ["-Dwith_x11=no", "-Dwith_glx=no", "-Dwith_wayland=yes", "-Denable_docs=false"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: libgl (`kbuild import --with-dependencies libva` imports them too).
+dependencies = ["glibc", "libdrm", "wayland"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/libva.so.2", "usr/lib/libva-drm.so.2"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

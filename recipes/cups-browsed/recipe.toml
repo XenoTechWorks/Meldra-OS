@@ -1,0 +1,45 @@
+# Kbuild recipe for cups-browsed, imported from Arch Linux's cups-browsed 2.1.1-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/cups-browsed). `kbuild build cups-browsed` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "cups-browsed"
+version = "2.1.1"
+summary = "a helper daemon to browse the network for remote CUPS queues and IPP network printers"
+license = "Apache-2.0 WITH LLVM-exception"
+homepage = "https://wiki.linuxfoundation.org/openprinting/cups-filters"
+
+[source]
+url = "https://github.com/OpenPrinting/cups-browsed/releases/download/{version}/cups-browsed-{version}.tar.xz"
+sha256 = "d185169a74e6a5731b6bd74cba8d269f34e5c71cb71ef1841f2fa91637ba1d58"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+script = """
+# Its generated D-Bus code is made from a path relative to the source folder: build there.
+cd "$SRC"
+CC="$CC" CXX="$CXX" CFLAGS="$CFLAGS" CXXFLAGS="$CXXFLAGS" LDFLAGS="$LDFLAGS" ./configure \\
+    --build=x86_64-pc-linux-gnu --host=x86_64-unknown-linux-gnu --prefix=/usr --sysconfdir=/etc \\
+    --localstatedir=/var --libdir=/usr/lib --with-rcdir=no --enable-auto-setup-driverless-only --disable-static
+make -j"$JOBS"
+make install DESTDIR="$DESTDIR"
+"""
+# meson, cmake, autotools, make or script.
+system = "script"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--with-rcdir=no", "--enable-auto-setup-driverless-only", "--disable-static"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: libcups (`kbuild import --with-dependencies cups-browsed` imports them too).
+dependencies = ["glibc", "cups", "libcupsfilters", "libppd", "avahi", "glib"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/sbin/cups-browsed"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

@@ -1,0 +1,35 @@
+# Kbuild recipe for mpg123, imported from Arch Linux's mpg123 1.34.1-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/mpg123). `kbuild build mpg123` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "mpg123"
+version = "1.34.1"
+summary = "Console based real time MPEG Audio Player for Layer 1, 2 and 3"
+license = "LGPL-2.1-only"
+homepage = "https://mpg123.de/"
+
+[source]
+url = "https://downloads.sourceforge.net/sourceforge/mpg123/mpg123-{version}.tar.bz2"
+sha256 = "e96ff1978a60511fa2e23c06bcd056d81f57e2a11de7d3dcbbaca71975fcb0ad"
+# The checksum matches the SHA512 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--enable-int-quality", "--with-audio=pulse,alsa", "--with-default-audio=pulse", "--disable-static"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "alsa-lib", "pulseaudio"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/mpg123", "usr/lib/libmpg123.so.0"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

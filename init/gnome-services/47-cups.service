@@ -1,0 +1,4 @@
+# Printing (CUPS, with cups-browsed adding network printers found by Avahi). Mantle: [services] printing.
+description=Printing (CUPS)
+command=/bin/mkdir -p /run/cups /var/spool/cups/tmp /var/cache/cups && (until [ -S /run/cups/cups.sock ]; do /bin/sleep 0.5; done; exec /usr/sbin/cups-browsed) & exec /usr/sbin/cupsd -f
+respawn=yes

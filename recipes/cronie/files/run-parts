@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# run-parts DIRECTORY: run each executable file in DIRECTORY, in name order, as cron's hourly, daily, weekly and
+# monthly jobs. Backup and package-manager leftovers (name~, .orig, .rpmnew...) and hidden files are skipped.
+[ -d "$1" ] || { echo "usage: run-parts DIRECTORY" >&2; exit 1; }
+status=0
+for job in "$1"/*; do
+    [ -f "$job" ] && [ -x "$job" ] || continue
+    case "${job##*/}" in
+        .*|*~|*,|*.orig|*.rej|*.bak|*.swp|*.new|*.rpmsave|*.rpmorig|*.rpmnew|*.pacnew|*.pacsave|*.dpkg-*) continue ;;
+    esac
+    "$job" || { echo "run-parts: $job exited with status $?" >&2; status=1; }
+done
+exit $status

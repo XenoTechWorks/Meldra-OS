@@ -1,0 +1,37 @@
+# Kbuild recipe for cups-filters, imported from Arch Linux's cups-filters 2.0.1-3
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/cups-filters). `kbuild build cups-filters` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "cups-filters"
+version = "2.0.1"
+summary = "OpenPrinting CUPS Filters"
+license = "Apache-2.0 WITH LLVM-exception"
+homepage = "https://wiki.linuxfoundation.org/openprinting/cups-filters"
+
+[source]
+url = "https://github.com/OpenPrinting/cups-filters/releases/download/{version}/cups-filters-{version}.tar.xz"
+sha256 = "39e71de3ce06762b342749f1dc7cba6817738f7bf4d322c1bb9ab10b8569ab80"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--disable-static", "--disable-mutool", "--with-test-font-path=/dev/null"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Left out (Meldra has no equivalent): sh.
+# Not on Meldra yet, so not listed: libcups (`kbuild import --with-dependencies cups-filters` imports them too).
+dependencies = ["glibc", "cups", "libppd", "libcupsfilters", "poppler", "ghostscript", "qpdf"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/driverless", "usr/bin/driverless-fax", "usr/bin/foomatic-rip"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

@@ -1,0 +1,35 @@
+# Kbuild recipe for libgphoto2, imported from Arch Linux's libgphoto2 2.5.34-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libgphoto2). `kbuild build libgphoto2` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libgphoto2"
+version = "2.5.34"
+summary = "Digital camera access library"
+license = "LGPL-2.1-or-later"
+homepage = "http://www.gphoto.org/"
+
+[source]
+url = "https://github.com/gphoto/libgphoto2/releases/download/v{version}/libgphoto2-{version}.tar.xz"
+sha256 = "51993f5d9bfb6b4e5925cbbe5883085791bff6f81bcacb8ffe1b783ce76d586a"
+# The checksum taken from this download of the release archive (Arch builds from the git tag v2.5.34, so its checksum cannot be compared).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Extra options for the build system.
+options = ["--disable-static", "--disable-docs", "--without-libexif", "--with-libcurl=no", "--without-gdlib", "--disable-serial", "udevscriptdir=/usr/lib/udev"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: gd, libexif (`kbuild import --with-dependencies libgphoto2` imports them too).
+dependencies = ["glibc", "libjpeg-turbo", "libltdl", "libusb", "libxml2", "curl"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/libgphoto2.so.6"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

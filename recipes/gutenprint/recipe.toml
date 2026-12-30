@@ -1,0 +1,50 @@
+# Kbuild recipe for gutenprint, imported from Arch Linux's gutenprint 5.3.5-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/gutenprint). `kbuild build gutenprint` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "gutenprint"
+version = "5.3.5"
+summary = "Top quality printer drivers for POSIX systems"
+license = "Bison-exception-2.2 AND GPL-2.0-or-later AND LGPL-2.0-or-later AND MIT AND GPL-3.0-or-later"
+homepage = "https://gimp-print.sourceforge.io/"
+
+[source]
+url = "https://downloads.sourceforge.net/gimp-print/gutenprint-{version}.tar.xz"
+sha256 = "f5a9f47de28530b1ae2069cfbc647a9a641baeeabe809bb0ef2b3ec5b9668d70"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+script = """
+# Gutenprint builds in its own source folder only (its PPD step looks for files there).
+cd "$SRC"
+CC="$CC" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" ./configure --build=x86_64-pc-linux-gnu --host=x86_64-unknown-linux-gnu \\
+    --prefix=/usr --sysconfdir=/etc --localstatedir=/var --libdir=/usr/lib --disable-rpath --disable-samples \\
+    --disable-static --disable-static-genppd --enable-cups-ppds --enable-simplified-cups-ppds=only \\
+    --disable-translated-cups-ppds --disable-globalized-cups-ppds --disable-libgutenprintui2 --without-gimp2 \\
+    --disable-escputil --disable-test --disable-nls
+make -j"$JOBS"
+make install DESTDIR="$DESTDIR"
+"""
+# meson, cmake, autotools, make or script.
+system = "script"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--disable-rpath", "--disable-samples", "--disable-static", "--disable-static-genppd", "--enable-cups-ppds", "--enable-simplified-cups-ppds=only", "--disable-translated-cups-ppds", "--disable-globalized-cups-ppds", "--disable-libgutenprintui2", "--without-gimp2", "--disable-escputil", "--disable-test", "--disable-nls"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "cups", "zlib"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/cups/filter/rastertogutenprint.5.3"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = """
+# config.summary is a record of the build (it names the build folder), not something the system uses.
+rm -f usr/lib/gutenprint/*/config.summary
+rm -rf usr/share/gutenprint/doc usr/share/doc
+"""

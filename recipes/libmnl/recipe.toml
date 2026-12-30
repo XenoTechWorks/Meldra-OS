@@ -1,0 +1,34 @@
+# Kbuild recipe for libmnl, imported from Arch Linux's libmnl 1.0.5-2
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libmnl). `kbuild build libmnl` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libmnl"
+version = "1.0.5"
+summary = "Minimalistic user-space library oriented to Netlink developers."
+license = "LGPL2.1"
+homepage = "https://www.netfilter.org/projects/libmnl/"
+
+[source]
+url = "https://www.netfilter.org/projects/libmnl/files/libmnl-{version}.tar.bz2"
+sha256 = "274b9b919ef3152bfb3da3a13c950dd60d6e2bcd54230ffeca298d03b40d0525"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

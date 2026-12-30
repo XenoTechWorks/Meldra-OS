@@ -1,0 +1,35 @@
+# Kbuild recipe for qpdf, imported from Arch Linux's qpdf 12.4.3-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/qpdf). `kbuild build qpdf` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "qpdf"
+version = "12.4.3"
+summary = "QPDF: A Content-Preserving PDF Transformation System"
+license = "Apache-2.0 AND Artistic-2.0"
+homepage = "https://github.com/qpdf/qpdf"
+
+[source]
+url = "https://github.com/qpdf/qpdf/releases/download/v{version}/qpdf-{version}.tar.gz"
+sha256 = "c65364f01a47bdbbe3347288fcb47974138192b780827ef815fc677429733563"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "cmake"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["-DUSE_IMPLICIT_CRYPTO=OFF", "-DREQUIRE_CRYPTO_GNUTLS=ON", "-DBUILD_DOC=OFF", "-DBUILD_STATIC_LIBS=OFF", "-DINSTALL_EXAMPLES=OFF", "-DINSTALL_MANUAL=OFF"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "libjpeg-turbo", "zlib", "gnutls", "gcc-runtime"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/libqpdf.so.30", "usr/bin/qpdf"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

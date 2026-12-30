@@ -1,0 +1,35 @@
+# Kbuild recipe for gst-plugins-good, imported from Arch Linux's gst-plugins-good 1.28.10-3
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/gstreamer). `kbuild build gst-plugins-good` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "gst-plugins-good"
+version = "1.28.9"
+summary = "Multimedia graph framework - good plugins"
+license = "LGPL-2.1-or-later"
+homepage = "https://gstreamer.freedesktop.org/"
+
+[source]
+url = "https://gstreamer.freedesktop.org/src/gst-plugins-good/gst-plugins-good-{version}.tar.xz"
+sha256 = "e518cd97483706a252e95e60312a22d23dec6f5e7673af6f5bde719c3a9ca7f4"
+# The checksum taken from this download of the 1.28.10 tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "meson"
+
+# Extra options for the build system.
+options = ["-Dauto_features=disabled", "-Dtests=disabled", "-Dexamples=disabled", "-Ddoc=disabled", "-Dnls=enabled", "-Dorc=disabled", "-Dpackage-origin=https://meldra.org", "-Dadaptivedemux2=enabled", "-Dalpha=enabled", "-Dapetag=enabled", "-Daudiofx=enabled", "-Daudioparsers=enabled", "-Dauparse=enabled", "-Dautodetect=enabled", "-Davi=enabled", "-Dcairo=enabled", "-Ddebugutils=enabled", "-Ddeinterlace=enabled", "-Dequalizer=enabled", "-Dflac=enabled", "-Dflv=enabled", "-Dgdk-pixbuf=enabled", "-Dicydemux=enabled", "-Did3demux=enabled", "-Dimagefreeze=enabled", "-Dinterleave=enabled", "-Disomp4=enabled", "-Djpeg=enabled", "-Dlame=enabled", "-Dlaw=enabled", "-Dlevel=enabled", "-Dmatroska=enabled", "-Dmpg123=enabled", "-Dmultifile=enabled", "-Dmultipart=enabled", "-Dpng=enabled", "-Dpulse=enabled", "-Dreplaygain=enabled", "-Drtp=enabled", "-Drtpmanager=enabled", "-Drtsp=enabled", "-Dsmpte=enabled", "-Dsoup=enabled", "-Dspectrum=enabled", "-Dudp=enabled", "-Dv4l2=enabled", "-Dvideocrop=enabled", "-Dvideofilter=enabled", "-Dvideomixer=enabled", "-Dvpx=enabled", "-Dwavenc=enabled", "-Dwavparse=enabled", "-Dxingmux=enabled", "-Dy4m=enabled", "-Dhls-crypto=nettle", "-Dv4l2-gudev=enabled", "-Dexamples=disabled"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: gst-plugins-base-libs, aalib, gdk-pixbuf2, libavc1394, libcaca, libdv, libiec61883, libpulse, libraw1394, libshout, libsoup3, libvpx, opencore-amr, orc, speex, taglib, twolame, v4l-utils, wavpack (`kbuild import --with-dependencies gst-plugins-good` imports them too).
+dependencies = ["glibc", "glib", "gstreamer", "gst-plugins-base", "flac", "lame", "mpg123", "libvpx", "libjpeg-turbo", "libpng", "pulseaudio", "libsoup", "gdk-pixbuf", "cairo", "zlib", "bzip2", "libgudev", "libxml2", "nettle"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/gstreamer-1.0/libgstisomp4.so", "usr/lib/gstreamer-1.0/libgstmatroska.so"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

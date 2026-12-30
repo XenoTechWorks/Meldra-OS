@@ -1,0 +1,5 @@
+# The firewall (nftables): incoming connections are refused unless they answer something this computer started;
+# /etc/nftables.conf has the rules. Mantle: [services] firewall.
+description=Firewall
+command=/usr/sbin/nft -f /etc/nftables.conf
+respawn=no

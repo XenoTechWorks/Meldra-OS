@@ -1,0 +1,58 @@
+# Kbuild recipe for ffmpeg. `kbuild build ffmpeg` turns it into ffmpeg-9.1.kiln.
+# Every setting is explained beside it; settings you do not need can stay as they are or be deleted.
+
+[package]
+name = "ffmpeg"
+version = "9.1"
+# One line about what it is.
+summary = "Audio and video codecs, formats and filters (libavcodec, libavformat...) and the ffmpeg tools"
+# The licence as an SPDX expression, such as "GPL-2.0-or-later".
+license = "GPL-3.0-or-later"
+homepage = ""
+
+[source]
+# The release archive. {version} is replaced by package.version, so a new release usually only needs the
+# version and the checksum changed (`kbuild bump ffmpeg NEW-VERSION` does both).
+url = "https://ffmpeg.org/releases/ffmpeg-{version}.tar.xz"
+sha256 = "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433"
+
+[build]
+script = """
+# FFmpeg's configure is its own: cross-compiling settings name Meldra's compiler and sysroot.
+mkdir -p "$BUILD" && cd "$BUILD"
+"$SRC/configure" --prefix=/usr --libdir=/usr/lib --cc="$CC" --cxx="$CXX" --sysroot="$SYSROOT" \
+    --extra-cflags="$CFLAGS" --extra-ldflags="$LDFLAGS" --pkg-config=pkg-config --pkg-config-flags= \
+    --enable-shared --disable-static --disable-debug --disable-doc --disable-stripping \
+    --enable-gpl --enable-version3 \
+    --enable-libdav1d --enable-libvpx --enable-libopus --enable-libmp3lame --enable-libvorbis --enable-libtheora \
+    --enable-libx264 --enable-libx265 --enable-libpulse --enable-libdrm --enable-vaapi --enable-vulkan \
+    --enable-libxml2 --enable-gnutls --enable-zlib --enable-bzlib --enable-lzma --enable-libfreetype \
+    --enable-libfontconfig --enable-libharfbuzz --enable-libfribidi --disable-sdl2 --disable-xlib --disable-libxcb
+make -j"$JOBS"
+make install DESTDIR="$DESTDIR"
+"""
+# meson, cmake, autotools, make or script. Every system builds against a sysroot made only of Meldra's own
+# packages, never the build machine's libraries, and installs into the package with prefix /usr.
+system = "script"
+
+# Extra arguments for the build system: meson -D options, cmake -D options, configure --flags, or make variables.
+# {destdir} stands for the package directory being filled and {sysroot} for the build sysroot.
+options = []
+
+# Extra arguments for the install step only (make variables such as MANDIR={destdir}/usr/share/man).
+install-arguments = []
+
+# Packages needed to run ffmpeg; they are also put in the build sysroot. glibc is always there.
+dependencies = ["glibc", "dav1d", "libvpx", "opus", "lame", "libvorbis", "libogg", "libtheora", "x264", "x265", "pulseaudio", "libdrm", "libva", "vulkan-loader", "libxml2", "gnutls", "zlib", "bzip2", "xz", "freetype", "fontconfig", "harfbuzz", "fribidi", "gcc-runtime"]
+
+# Packages needed only while building (headers, code generators' libraries).
+build-dependencies = ["vulkan-headers"]
+
+# Extra environment variables for the build. {sysroot} is replaced by the sysroot's path.
+environment = {}
+
+# Files that must be in the finished package; the build fails if one is missing.
+expect = ["usr/bin/ffmpeg", "usr/bin/ffprobe", "usr/lib/libavcodec.so.63"]
+
+# Shell commands run after installing, in the package directory $DESTDIR (to add a config file, say).
+post-install = ""

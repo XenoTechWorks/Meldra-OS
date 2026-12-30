@@ -1,0 +1,35 @@
+# Kbuild recipe for npth, imported from Arch Linux's npth 1.8-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/npth). `kbuild build npth` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "npth"
+version = "1.8"
+summary = "The New GNU Portable Threads library"
+license = "LGPL-2.0-or-later"
+homepage = "https://www.gnupg.org/software/npth/index.html"
+
+[source]
+url = "https://gnupg.org/ftp/gcrypt/npth/npth-{version}.tar.bz2"
+sha256 = "8bd24b4f23a3065d6e5b26e98aba9ce783ea4fd781069c1b35d149694e90ca3e"
+# The checksum matches the BLAKE2B checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Left out (Meldra has no equivalent): sh.
+dependencies = ["glibc"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

@@ -1,0 +1,44 @@
+# Kbuild recipe for libdvdread. `kbuild build libdvdread` turns it into libdvdread-7.0.1.kiln.
+# Every setting is explained beside it; settings you do not need can stay as they are or be deleted.
+
+[package]
+name = "libdvdread"
+version = "7.0.1"
+# One line about what it is.
+summary = "Library for reading DVDs (GNOME Disks)"
+# The licence as an SPDX expression, such as "GPL-2.0-or-later".
+license = "GPL-2.0-or-later"
+homepage = ""
+
+[source]
+# The release archive. {version} is replaced by package.version, so a new release usually only needs the
+# version and the checksum changed (`kbuild bump libdvdread NEW-VERSION` does both).
+url = "https://download.videolan.org/pub/videolan/libdvdread/{version}/libdvdread-{version}.tar.xz"
+sha256 = "2e3e04a305c15c3963aa03ae1b9a83c1d239880003fcf3dde986d3943355d407"
+
+[build]
+# meson, cmake, autotools, make or script. Every system builds against a sysroot made only of Meldra's own
+# packages, never the build machine's libraries, and installs into the package with prefix /usr.
+system = "meson"
+
+# Extra arguments for the build system: meson -D options, cmake -D options, configure --flags, or make variables.
+# {destdir} stands for the package directory being filled and {sysroot} for the build sysroot.
+options = ["-Denable_docs=false", "-Dlibdvdcss=disabled"]
+
+# Extra arguments for the install step only (make variables such as MANDIR={destdir}/usr/share/man).
+install-arguments = []
+
+# Packages needed to run libdvdread; they are also put in the build sysroot. glibc is always there.
+dependencies = ["glibc"]
+
+# Packages needed only while building (headers, code generators' libraries).
+build-dependencies = []
+
+# Extra environment variables for the build. {sysroot} is replaced by the sysroot's path.
+environment = {}
+
+# Files that must be in the finished package; the build fails if one is missing.
+expect = ["usr/lib/libdvdread.so.8"]
+
+# Shell commands run after installing, in the package directory $DESTDIR (to add a config file, say).
+post-install = ""

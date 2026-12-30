@@ -1,0 +1,35 @@
+# Kbuild recipe for gst-plugins-bad, imported from Arch Linux's gst-plugins-bad 1.28.10-3
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/gstreamer). `kbuild build gst-plugins-bad` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "gst-plugins-bad"
+version = "1.28.9"
+summary = "Multimedia graph framework - bad plugins"
+license = "LGPL-2.1-or-later"
+homepage = "https://gstreamer.freedesktop.org/"
+
+[source]
+url = "https://gstreamer.freedesktop.org/src/gst-plugins-bad/gst-plugins-bad-{version}.tar.xz"
+sha256 = "4a4e0b7bf84f868378c48f143a7ac3a98923b488a5b74f1a35ba46bc3c43f6b1"
+# The checksum taken from this download of the 1.28.10 tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "meson"
+
+# Extra options for the build system.
+options = ["-Dauto_features=disabled", "-Dtests=disabled", "-Ddoc=disabled", "-Dnls=enabled", "-Dorc=disabled", "-Dpackage-origin=https://meldra.org", "-Dexamples=disabled", "-Dtools=disabled", "-Dintrospection=disabled", "-Daiff=enabled", "-Daudiobuffersplit=enabled", "-Daudiovisualizers=enabled", "-Dautoconvert=enabled", "-Dcamerabin2=enabled", "-Dclosedcaption=enabled", "-Dcodecalpha=enabled", "-Dcodectimestamper=enabled", "-Ddash=enabled", "-Ddebugutils=enabled", "-Ddrm=enabled", "-Ddvbsuboverlay=enabled", "-Ddvdspu=enabled", "-Dgdp=enabled", "-Dhls=enabled", "-Did3tag=enabled", "-Dinsertbin=enabled", "-Dinterlace=enabled", "-Divfparse=enabled", "-Djp2kdecimator=enabled", "-Djpegformat=enabled", "-Dmpegdemux=enabled", "-Dmpegtsdemux=enabled", "-Dmpegtsmux=enabled", "-Dopus=enabled", "-Dpcapparse=enabled", "-Dproxy=enabled", "-Drawparse=enabled", "-Dsdp=enabled", "-Dshm=enabled", "-Dsiren=enabled", "-Dsmoothstreaming=enabled", "-Dsubenc=enabled", "-Dswitchbin=enabled", "-Dtimecode=enabled", "-Dudev=enabled", "-Dunixfd=enabled", "-Dva=enabled", "-Dvideofilters=enabled", "-Dvideoparsers=enabled", "-Dvideosignal=enabled", "-Dwayland=enabled", "-Dhls-crypto=nettle", "-Dgpl=enabled"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: gst-plugins-bad-libs, gst-plugins-base-libs, aom, chromaprint, faac, faad2, fluidsynth, gsm, imath, libass, libavtp, libbs2b, libdc1394, libdca, libde265, libdvdnav, libdvdread, libfdk-aac, libfreeaptx, libgme, liblc3, libldac, liblrdf, libltc, libmicrodns, libmodplug, libmpcdec, libopenmpt, libsrtp, libwebp, lilv, mjpegtools, neon, openal, openexr, openh264, openjpeg2, qrencode, rtmpdump, sbc, soundtouch, spandsp, srt, svt-av1, webrtc-audio-processing-1, wildmidi, zbar, zvbi, zxing-cpp (`kbuild import --with-dependencies gst-plugins-bad` imports them too).
+dependencies = ["glibc", "glib", "gstreamer", "gst-plugins-base", "libva", "libdrm", "wayland", "libxml2", "nettle", "opus", "gcc-runtime", "libgudev"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = ["wayland-protocols"]
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/gstreamer-1.0/libgstva.so", "usr/lib/gstreamer-1.0/libgstcamerabin.so"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

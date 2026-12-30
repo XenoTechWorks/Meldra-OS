@@ -7,7 +7,9 @@ i386-pc files and QEMU. Every download is pinned by checksum in `sources.lock.to
 make check                                    # policy checks, Hearth, and the test suite
 make kernel packages                          # kernel and base userspace
 make graphics-packages desktop-libs fonts xkeyboard-config labwc
+python3 tools/build_host_tools.py             # build-machine tools: vala, gperf, nasm, itstool, tsc, pyparsing, Parse::Yapp
 python3 tools/build_gnome_platform.py --all   # every desktop package, from pinned sources
+kbuild/kbuild build -k -j 6 $(ls recipes)     # the Kbuild recipes: codecs, printing, Flatpak, SSH, gcc...
 
 # Put together a desktop and build its ISO (gnome, budgie or cosmic)
 python3 tools/assemble_gnome_rootfs.py --desktop cosmic --root build/rootfs-cosmic --packages build/packages

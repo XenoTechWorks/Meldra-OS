@@ -100,6 +100,15 @@ SETTINGS: tuple[Setting, ...] = (
 
     Setting("services", "networkmanager", bool, True, "Wired, Wi-Fi and mobile networking (NetworkManager)."),
     Setting("services", "bluetooth", bool, True, "Bluetooth devices (BlueZ)."),
+    Setting("services", "time-sync", bool, True, "Keep the clock right over the network (chrony)."),
+    Setting("services", "firewall", bool, True,
+            "Refuse incoming connections this computer did not ask for (nftables, rules in /etc/nftables.conf)."),
+    Setting("services", "local-discovery", bool, True,
+            "Find printers, shares and computers on the local network, and NAME.local addresses (Avahi)."),
+    Setting("services", "printing", bool, True, "Printing, with network printers found by themselves (CUPS)."),
+    Setting("services", "cron", bool, True, "Scheduled jobs, including the daily log rotation (cronie)."),
+    Setting("services", "ssh-server", bool, False,
+            "Let other computers log in over SSH (sshd); it opens port 22 in the firewall while it runs."),
 
     Setting("updates", "repository", str, "https://github.com/XenoTechWorks/Meldra-OS/releases/download/updates/",
             "Address of Meldra's signed package repository. Kiln refuses anything not signed with Meldra's key, "
@@ -110,7 +119,10 @@ SETTINGS: tuple[Setting, ...] = (
 BY_NAME = {setting.name: setting for setting in SETTINGS}
 
 # [services] keys to the Hearth service files they control (in /etc/meldra/services).
-SERVICE_FILES = {"networkmanager": "45-networkmanager.service", "bluetooth": "50-bluetooth.service"}
+SERVICE_FILES = {"networkmanager": "45-networkmanager.service", "bluetooth": "50-bluetooth.service",
+                 "time-sync": "40-chronyd.service", "firewall": "15-firewall.service",
+                 "local-discovery": "46-avahi.service", "printing": "47-cups.service", "cron": "60-crond.service",
+                 "ssh-server": "70-sshd.service"}
 
 
 @dataclass

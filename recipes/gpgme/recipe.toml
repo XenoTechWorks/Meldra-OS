@@ -1,0 +1,35 @@
+# Kbuild recipe for gpgme, imported from Arch Linux's gpgme 2.3.1-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/gpgme). `kbuild build gpgme` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "gpgme"
+version = "2.3.1"
+summary = "C wrapper library for GnuPG"
+license = "GPL-2.0-or-later AND LGPL-2.0-or-later AND LGPL-2.1-or-later AND MIT"
+homepage = "https://www.gnupg.org/related_software/gpgme/"
+
+[source]
+url = "https://gnupg.org/ftp/gcrypt/gpgme/gpgme-{version}.tar.bz2"
+sha256 = "2bf94e0e677e5a8fc31f79dd323f91c5416b36fb851058bc1e8bce39f2642434"
+# The checksum taken from this download of the gpgme-2.3.1 tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--disable-fd-passing", "--disable-static", "--disable-gpgsm-test", "--disable-gpg-test", "--disable-languages"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "libassuan", "libgpg-error", "gnupg"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/libgpgme.so.45"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

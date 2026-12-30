@@ -1,0 +1,4 @@
+# Keeps the clock right over the network (chrony, /etc/chrony.conf). Mantle: [services] time-sync.
+description=Network time (chrony)
+command=/bin/mkdir -p /run/chrony /var/lib/chrony && /bin/chown chrony:chrony /run/chrony /var/lib/chrony && exec /usr/sbin/chronyd -n -u chrony
+respawn=yes

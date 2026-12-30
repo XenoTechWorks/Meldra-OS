@@ -1,0 +1,35 @@
+# Kbuild recipe for glibmm-2.68, imported from Arch Linux's glibmm-2.68 2.90.0-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/glibmm-2.68). `kbuild build glibmm-2.68` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "glibmm-2.68"
+version = "2.88.1"
+summary = "C++ bindings for GLib"
+license = "LGPL-2.1-or-later"
+homepage = "https://www.gtkmm.org/"
+
+[source]
+url = "https://download.gnome.org/sources/glibmm/2.88/glibmm-{version}.tar.xz"
+sha256 = "c139f962b1575c8827cd39d1ac21b7a367be3bda1409c0c7e21a29090f371506"
+# The checksum taken from this download of the 2.90.0 tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "meson"
+
+# Extra options for the build system.
+options = ["-Dbuild-documentation=false", "-Dbuild-examples=false"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: libsigc++-3.0 (`kbuild import --with-dependencies glibmm-2.68` imports them too).
+dependencies = ["glibc", "glib", "gcc-runtime", "libsigc++-3.0"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

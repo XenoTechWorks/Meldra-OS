@@ -1,0 +1,35 @@
+# Kbuild recipe for libdaemon, imported from Arch Linux's libdaemon 0.14-6
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libdaemon). `kbuild build libdaemon` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libdaemon"
+version = "0.14"
+summary = "Lightweight C library that eases the writing of UNIX daemons"
+license = "LGPL"
+homepage = "http://0pointer.de/lennart/projects/libdaemon/"
+
+[source]
+url = "https://0pointer.de/lennart/projects/libdaemon/libdaemon-{version}.tar.gz"
+sha256 = "fd23eb5f6f986dcc7e708307355ba3289abe03cc381fc47a80bca4a50aa6b834"
+# The checksum matches the SHA512 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--disable-lynx", "--disable-examples", "ac_cv_func_setpgrp_void=yes"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

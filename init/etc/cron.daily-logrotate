@@ -1,0 +1,3 @@
+#!/bin/sh
+# Rotate the logs once a day (see /etc/logrotate.conf).
+exec /usr/sbin/logrotate /etc/logrotate.conf

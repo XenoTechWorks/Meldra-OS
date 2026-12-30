@@ -1,0 +1,5 @@
+# The SSH server, off by default: `sudo mantle set services.ssh-server true` turns it on. It creates the host keys
+# the first time and opens port 22 in the firewall while it runs.
+description=SSH server
+command=/bin/mkdir -p /var/empty /etc/nftables.d && /usr/bin/ssh-keygen -A && echo 'tcp dport 22 accept comment "SSH server"' > /etc/nftables.d/sshd.nft && /usr/sbin/nft -f /etc/nftables.conf; exec /usr/sbin/sshd -D
+respawn=yes

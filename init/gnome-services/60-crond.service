@@ -1,0 +1,5 @@
+# Runs scheduled jobs (cronie): /etc/crontab, /etc/cron.d, /etc/cron.{hourly,daily,weekly,monthly} through anacron,
+# and each user's `crontab -e`. Log rotation runs from here daily. Mantle: [services] cron.
+description=Scheduled jobs (cron)
+command=exec /usr/sbin/crond -n -m off
+respawn=yes

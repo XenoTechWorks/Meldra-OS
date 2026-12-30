@@ -87,7 +87,12 @@ def make_sysroot(output: Path, work: Path, dependencies: tuple[str, ...]) -> Pat
         if name in installed:
             return
         if name not in VERSIONS:
-            raise RuntimeError(f"desktop library version is not pinned: {name}")
+            # A package built by Kbuild (recipes/<name>/recipe.toml) is pinned by its recipe.
+            recipe = Path("recipes") / name / "recipe.toml"
+            if recipe.is_file():
+                VERSIONS[name] = tomllib.loads(recipe.read_text(encoding="utf-8"))["package"]["version"]
+            else:
+                raise RuntimeError(f"desktop library version is not pinned: {name}")
         archive = output / f"{name}-{VERSIONS[name]}.kiln"
         if not archive.is_file():
             raise RuntimeError(f"desktop library dependency missing: {archive}")

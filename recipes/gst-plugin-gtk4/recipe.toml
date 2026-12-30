@@ -1,0 +1,35 @@
+# Kbuild recipe for GStreamer's GTK 4 video sink (gtk4paintablesink), from gst-plugins-rs. GNOME Videos (Showtime)
+# and Camera (Snapshot) show video through it.
+
+[package]
+name = "gst-plugin-gtk4"
+version = "1.28.9"
+summary = "GStreamer video sink that draws into GTK 4 widgets (gtk4paintablesink)"
+license = "MPL-2.0"
+homepage = "https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs"
+
+[source]
+url = "https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs/-/archive/gstreamer-{version}/gst-plugins-rs-gstreamer-{version}.tar.gz"
+sha256 = "b7560160850558d9fc3a85a57cec44914ae3be832ce8dc0eb966b4064d6b7ae9"
+# The checksum taken from this download of the gstreamer-1.28.9 tag archive (the tag matching Meldra's GStreamer).
+
+[build]
+system = "script"
+# Only the gtk4 plugin of the whole gst-plugins-rs tree, built with cargo-c (build/host-tools/cargo-c). It links
+# GStreamer's GL library (gst-plugins-base has it); frames reach GTK as DMA-BUFs, GL textures or in memory. Cargo
+# fetches the crates Cargo.lock pins (checked against their crates.io checksums).
+script = """
+mkdir -p "$BUILD" && cd "$BUILD"
+# Cargo takes one program as the linker: wrap Meldra's compiler and its sysroot settings.
+printf '#!/bin/sh\\nexec %s "$@"\\n' "$CC" > meldra-cc && chmod +x meldra-cc
+export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="$BUILD/meldra-cc" PKG_CONFIG_ALLOW_CROSS=1
+export CARGO_TARGET_DIR="$BUILD/target" CARGO_BUILD_JOBS="$JOBS"
+cd "$SRC"
+cargo cinstall --locked --release -p gst-plugin-gtk4 --features dmabuf,gtk_v4_20,v1_28 \\
+    --prefix=/usr --libdir=/usr/lib --destdir="$DESTDIR"
+rm -f "$DESTDIR"/usr/lib/gstreamer-1.0/*.a
+rm -rf "$DESTDIR/usr/lib/pkgconfig"
+"""
+dependencies = ["glibc", "glib", "gstreamer", "gst-plugins-base", "gtk", "gcc-runtime"]
+build-dependencies = []
+expect = ["usr/lib/gstreamer-1.0/libgstgtk4.so"]

@@ -2,12 +2,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # greetd runs this for a Budgie login (as the user, after PAM). Like start-gnome: a UTF-8 locale, a log of the
 # session, and a session D-Bus; budgie-session-inner then starts audio and hands over to Budgie's labwc launcher.
-export LANG=C.UTF-8
-export LC_ALL=C.UTF-8
+# The language chosen in Settings, and Flatpak apps in the app grid: see session-common.sh.
+. /usr/libexec/meldra/session-common
 export XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP=Budgie:GNOME
-export GIO_USE_VFS=local
-export GIO_USE_VOLUME_MONITOR=unix
+# GIO picks gvfs (phones, network shares, trash on every disk) and its volume monitors by itself.
 
 log_dir="$HOME/.local/state/meldra"
 if mkdir -p "$log_dir" 2>/dev/null; then

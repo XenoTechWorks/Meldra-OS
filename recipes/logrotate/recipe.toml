@@ -1,0 +1,37 @@
+# Kbuild recipe for logrotate, imported from Arch Linux's logrotate 3.22.0-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/logrotate). `kbuild build logrotate` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "logrotate"
+version = "3.22.0"
+summary = "Rotates system logs automatically"
+license = "GPL"
+homepage = "https://github.com/logrotate/logrotate"
+
+[source]
+url = "https://github.com/logrotate/logrotate/releases/download/{version}/logrotate-{version}.tar.xz"
+sha256 = "42b4080ee99c9fb6a7d12d8e787637d057a635194e25971997eebbe8d5e57618"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--with-compress-command=/usr/bin/gzip", "--with-uncompress-command=/usr/bin/gunzip", "--with-default-mail-command=/bin/false", "--with-acl"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: gzip (`kbuild import --with-dependencies logrotate` imports them too).
+# Arch also ships logrotate.conf (copied to files/; install them in post-install if wanted).
+dependencies = ["glibc", "popt", "acl"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/sbin/logrotate"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

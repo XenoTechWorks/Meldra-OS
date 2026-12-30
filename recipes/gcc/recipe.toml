@@ -1,0 +1,84 @@
+# Kbuild recipe for gcc. `kbuild build gcc` turns it into gcc-15.2.0.kiln.
+# Every setting is explained beside it; settings you do not need can stay as they are or be deleted.
+
+[package]
+name = "gcc"
+version = "15.2.0"
+# One line about what it is.
+summary = "The GNU C and C++ compilers (install with `sudo kiln -S gcc`)"
+# The licence as an SPDX expression, such as "GPL-2.0-or-later".
+license = "GPL-3.0-or-later"
+homepage = ""
+
+[source]
+# The release archive. {version} is replaced by package.version, so a new release usually only needs the
+# version and the checksum changed (`kbuild bump gcc NEW-VERSION` does both).
+url = "https://ftp.gnu.org/gnu/gcc/gcc-{version}/gcc-{version}.tar.xz"
+sha256 = "438fd996826b0c82485a29da03a72d71d6e3541a83ec702df4271f6fe025d24e"
+
+[build]
+script = """
+# Built on the build machine for Meldra: its own gcc compiles the build-time helper programs (CC_FOR_BUILD), and
+# Meldra's sysroot compiler builds the compiler and its target libraries (libgcc, libstdc++).
+# C and C++ only, 64-bit only. No bootstrap: the compiler is built once, by the build machine's gcc.
+mkdir -p "$BUILD" && cd "$BUILD"
+# Its build asks for x86_64-unknown-linux-gnu-ar and the like: the build machine's binutils, under those names.
+mkdir -p "$BUILD/triplet-tools"
+for tool in ar as ld nm ranlib strip objcopy objdump readelf; do
+    ln -sf "$(command -v $tool)" "$BUILD/triplet-tools/x86_64-unknown-linux-gnu-$tool"
+done
+export PATH="$BUILD/triplet-tools:$PATH"
+# Its plugin-support checks run "$OBJDUMP -T" on the compiler.
+export OBJDUMP=objdump AR=ar NM=nm RANLIB=ranlib
+# The build machine's g++ may default to C++20, which gcc 15's own sources (libcody) predate.
+# (Only for the compiler itself: libstdc++, built for the target, picks its own standard per file.)
+export CC_FOR_TARGET="$CC" CXX_FOR_TARGET="$CXX" GCC_FOR_TARGET="$CC"
+export CXX="$CXX -std=gnu++17" CC_FOR_BUILD=gcc CXX_FOR_BUILD="g++ -std=gnu++17"
+export AR_FOR_TARGET=ar AS_FOR_TARGET=as LD_FOR_TARGET=ld NM_FOR_TARGET=nm RANLIB_FOR_TARGET=ranlib \\
+       STRIP_FOR_TARGET=strip OBJDUMP_FOR_TARGET=objdump READELF_FOR_TARGET=readelf
+"$SRC/configure" --build=x86_64-pc-linux-gnu --host=x86_64-unknown-linux-gnu --target=x86_64-unknown-linux-gnu \\
+    --prefix=/usr --libdir=/usr/lib --libexecdir=/usr/lib --with-native-system-header-dir=/usr/include \\
+    --with-build-sysroot="$SYSROOT" \\
+    --enable-languages=c,c++ --disable-multilib --disable-bootstrap --disable-nls --disable-werror \\
+    --enable-default-pie --enable-default-ssp --enable-host-pie --enable-shared --enable-threads=posix \\
+    --enable-__cxa_atexit --enable-clocale=gnu --enable-gnu-unique-object --enable-linker-build-id \\
+    --enable-lto --enable-plugin --with-linker-hash-style=gnu --with-system-zlib \\
+    --disable-libsanitizer --disable-libssp --disable-libvtv --disable-libquadmath --disable-libgomp \\
+    --disable-libitm --disable-libatomic --disable-libcc1 --without-isl --with-pkgversion="Meldra OS" \\
+    --with-gmp="$SYSROOT/usr" --with-mpfr="$SYSROOT/usr" --with-mpc="$SYSROOT/usr"
+make -j"$JOBS"
+make install-strip DESTDIR="$DESTDIR"
+"""
+# meson, cmake, autotools, make or script. Every system builds against a sysroot made only of Meldra's own
+# packages, never the build machine's libraries, and installs into the package with prefix /usr.
+system = "script"
+
+# Extra arguments for the build system: meson -D options, cmake -D options, configure --flags, or make variables.
+# {destdir} stands for the package directory being filled and {sysroot} for the build sysroot.
+options = []
+
+# Extra arguments for the install step only (make variables such as MANDIR={destdir}/usr/share/man).
+install-arguments = []
+
+# Packages needed to run gcc; they are also put in the build sysroot. glibc is always there.
+dependencies = ["glibc", "gcc-runtime", "binutils", "gmp", "mpfr", "mpc", "zlib", "zstd"]
+
+# Packages needed only while building (headers, code generators' libraries).
+build-dependencies = []
+
+# Extra environment variables for the build. {sysroot} is replaced by the sysroot's path.
+environment = {}
+
+# Files that must be in the finished package; the build fails if one is missing.
+expect = ["usr/bin/gcc", "usr/bin/g++", "usr/bin/cc", "usr/lib/gcc/x86_64-unknown-linux-gnu/15.2.0/cc1"]
+
+# Shell commands run after installing, in the package directory $DESTDIR (to add a config file, say).
+post-install = """
+# The C and C++ runtimes are gcc-runtime's (the same 15.2.0 libstdc++ and libgcc_s): keep only the names the linker
+# looks for.
+rm -f usr/lib/libgcc_s.so.1 usr/lib/libstdc++.so.6 usr/lib/libstdc++.so.6.0.* usr/lib/libstdc++.so.6.*-gdb.py
+ln -sf libstdc++.so.6 usr/lib/libstdc++.so
+rm -rf usr/share/info usr/share/man/man7 usr/share/gcc-15.2.0 usr/lib/libcc1.so*
+ln -sf gcc usr/bin/cc
+ln -sf g++ usr/bin/c++
+"""

@@ -1,0 +1,39 @@
+# Kbuild recipe for openvpn, imported from Arch Linux's openvpn 2.7.10-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/openvpn). `kbuild build openvpn` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "openvpn"
+version = "2.7.10"
+summary = "OpenVPN client and server (NetworkManager starts it for OpenVPN connections)"
+license = "GPL-2.0-only"
+homepage = "https://openvpn.net/index.php/open-source.html"
+
+[source]
+url = "https://github.com/OpenVPN/openvpn/releases/download/v{version}/openvpn-{version}.tar.gz"
+sha256 = "0584613ade97a5ab67bf3e7b99feaaf6a70d50f8a2600a66cc32ed2458d64d63"
+# The checksum taken from this download of the release archive (Arch builds from the git tag v2.7.10, so its checksum cannot be compared).
+
+[build]
+environment = { ac_cv_lib_nsl_inet_ntoa = "no" }
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--libexecdir=/usr/lib", "--disable-pkcs11", "--enable-plugins", "--enable-x509-alt-username", "--disable-plugin-auth-pam", "--disable-systemd", "--disable-dco", "--with-crypto-library=openssl"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Left out (Meldra has no equivalent): systemd-libs.
+# Not on Meldra yet, so not listed: libcap-ng, lzo, pkcs11-helper (`kbuild import --with-dependencies openvpn` imports them too).
+# Arch also ships openvpn.sysusers, openvpn.tmpfiles (copied to files/; install them in post-install if wanted).
+dependencies = ["glibc", "libnl", "lz4", "lzo", "openssl", "libcap-ng"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/sbin/openvpn"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

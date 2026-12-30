@@ -1,0 +1,34 @@
+# Kbuild recipe for libnfnetlink, imported from Arch Linux's libnfnetlink 1.0.2-2
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libnfnetlink). `kbuild build libnfnetlink` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libnfnetlink"
+version = "1.0.2"
+summary = "Low-level library for netfilter related kernel/userspace communication"
+license = "GPL"
+homepage = "https://www.netfilter.org/projects/libnfnetlink/"
+
+[source]
+url = "https://www.netfilter.org/projects/libnfnetlink/files/libnfnetlink-{version}.tar.bz2"
+sha256 = "b064c7c3d426efb4786e60a8e6859b82ee2f2c5e49ffeea640cfe4fe33cbc376"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

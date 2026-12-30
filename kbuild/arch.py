@@ -248,6 +248,7 @@ class Plan:
     missing: list[str]                           # Arch dependencies Meldra has no package or recipe for
     dropped: list[str]                           # Arch dependencies with no Meldra equivalent, left out
     missing_build: list[str] = field(default_factory=list)   # the same, for Arch's makedepends
+    other_archives: list[str] = field(default_factory=list)  # further source archives (docs...), not fetched
 
 
 def plan(name: str, available, sources_dir: Path, download) -> Plan:
@@ -256,6 +257,7 @@ def plan(name: str, available, sources_dir: Path, download) -> Plan:
     main_url = sha256 = trust = None
     archive = None
     patches: list[tuple[str, bytes]] = []
+    other_archives: list[str] = []
     extra: list[tuple[str, bytes]] = []
     for index, entry in enumerate(package.sources):
         filename, _, url = entry.rpartition("::") if "::" in entry else ("", "", entry)
@@ -263,6 +265,11 @@ def plan(name: str, available, sources_dir: Path, download) -> Plan:
             continue              # signatures: Kbuild checks checksums instead
         checksum = strongest_checksum(package, index)
         is_archive = bool(ARCHIVE.search(url) or ARCHIVE.search(filename))
+        if is_archive and main_url is not None and "://" in url and not url.startswith("git+"):
+            # A second source archive (Arch's GStreamer packages fetch the 27 MB documentation, say): named in
+            # the recipe, not copied into it.
+            other_archives.append(filename or Path(urllib.parse.urlparse(url).path).name)
+            continue
         if "://" not in url or (not url.startswith("git+") and not (is_archive and main_url is None)):
             # A patch or file: kept in Arch's packaging repository, or fetched from elsewhere (another
             # distribution's patches, say). Either way it is checked against Arch's checksum.
@@ -336,6 +343,7 @@ def plan(name: str, available, sources_dir: Path, download) -> Plan:
     return Plan(package=package, url=main_url, sha256=sha256, trust=trust, archive=archive, patches=patches,
                 extra_files=extra, system=system, options=options, dependencies=dependencies,
                 build_dependencies=build_dependencies, missing=missing, dropped=dropped,
+                other_archives=other_archives,
                 missing_build=missing_build)
 
 
@@ -367,6 +375,9 @@ def recipe_text(found: Plan, system: str) -> str:
     if found.missing:
         notes.append(f"# Not on Meldra yet, so not listed: {', '.join(found.missing)} "
                      f"(`kbuild import --with-dependencies {package.name}` imports them too).")
+    if found.other_archives:
+        notes.append("# Arch also downloads " + ", ".join(found.other_archives) + " (not copied; add a source for it "
+                     "if the build needs it).")
     if found.extra_files:
         notes.append("# Arch also ships " + ", ".join(n for n, _ in found.extra_files) +
                      " (copied to files/; install them in post-install if wanted).")

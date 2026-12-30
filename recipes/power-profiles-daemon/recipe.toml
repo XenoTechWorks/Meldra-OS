@@ -1,0 +1,42 @@
+# Kbuild recipe for power-profiles-daemon, imported from Arch Linux's power-profiles-daemon 0.30-2
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/power-profiles-daemon). `kbuild build power-profiles-daemon` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "power-profiles-daemon"
+version = "0.30"
+summary = "Power profiles (Power Saver, Balanced, Performance) in the top bar and Settings"
+license = "GPL-3.0-only"
+homepage = "https://gitlab.freedesktop.org/upower/power-profiles-daemon"
+
+[source]
+url = "https://gitlab.freedesktop.org/upower/power-profiles-daemon/-/archive/{version}/power-profiles-daemon-{version}.tar.gz"
+sha256 = "90f2c95024861d9f4062abedd514084939224e7a49edd468f001af7260ec8e6c"
+# The checksum taken from this download of the 0.30 tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "meson"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["-Dbashcomp=disabled", "-Dzshcomp=", "-Dmanpage=disabled", "-Dtests=false", "-Dsystemdsystemunitdir=", "-Dpylint=disabled"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "glib", "gcc-runtime", "libgudev", "polkit", "upower"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/powerprofilesctl", "usr/libexec/power-profiles-daemon"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = """
+# Hearth has no systemd: D-Bus starts the daemon the first time the top bar or Settings asks for a profile.
+mkdir -p usr/share/dbus-1/system-services
+for name in org.freedesktop.UPower.PowerProfiles net.hadess.PowerProfiles; do
+    printf '[D-BUS Service]\\nName=%s\\nExec=/usr/libexec/power-profiles-daemon\\nUser=root\\n' "$name" \\
+        > "usr/share/dbus-1/system-services/$name.service"
+done
+"""

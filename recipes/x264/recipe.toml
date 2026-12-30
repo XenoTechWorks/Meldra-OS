@@ -1,0 +1,45 @@
+# Kbuild recipe for unnamed. `kbuild build unnamed` turns it into unnamed-0.kiln.
+# Every setting is explained beside it; settings you do not need can stay as they are or be deleted.
+
+[package]
+name = "x264"
+version = "0.165.r3222"
+# One line about what it is.
+summary = "H.264/AVC video encoder library"
+# The licence as an SPDX expression, such as "GPL-2.0-or-later".
+license = "GPL-2.0-or-later"
+homepage = ""
+
+[source]
+# The release archive. {version} is replaced by package.version, so a new release usually only needs the
+# version and the checksum changed (`kbuild bump unnamed NEW-VERSION` does both).
+url = "https://code.videolan.org/videolan/x264/-/archive/b35605ace3ddf7c1a5d67a2eb553f034aef41d55/x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.bz2"
+sha256 = "6eeb82934e69fd51e043bd8c5b0d152839638d1ce7aa4eea65a3fedcf83ff224"
+
+[build]
+# meson, cmake, autotools, make or script. Every system builds against a sysroot made only of Meldra's own
+# packages, never the build machine's libraries, and installs into the package with prefix /usr.
+system = "autotools"
+
+# Extra arguments for the build system: meson -D options, cmake -D options, configure --flags, or make variables.
+# {destdir} stands for the package directory being filled and {sysroot} for the build sysroot.
+# Needs nasm (from build/host-tools); no command, just the library.
+options = ["--enable-shared", "--enable-pic", "--disable-cli", "--disable-lavf", "--disable-ffms", "--disable-gpac", "--disable-lsmash", "--disable-static"]
+
+# Extra arguments for the install step only (make variables such as MANDIR={destdir}/usr/share/man).
+install-arguments = []
+
+# Packages needed to run unnamed; they are also put in the build sysroot. glibc is always there.
+dependencies = ["glibc"]
+
+# Packages needed only while building (headers, code generators' libraries).
+build-dependencies = []
+
+# Extra environment variables for the build. {sysroot} is replaced by the sysroot's path.
+environment = {}
+
+# Files that must be in the finished package; the build fails if one is missing.
+expect = ["usr/lib/libx264.so.165"]
+
+# Shell commands run after installing, in the package directory $DESTDIR (to add a config file, say).
+post-install = ""

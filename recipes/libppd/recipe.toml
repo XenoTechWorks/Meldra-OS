@@ -1,0 +1,36 @@
+# Kbuild recipe for libppd, imported from Arch Linux's libppd 2.1.1-2
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libppd). `kbuild build libppd` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libppd"
+version = "2.1.1"
+summary = "OpenPrinting - the legacy support library for PPD files"
+license = "Apache-2.0 WITH LLVM-exception"
+homepage = "https://github.com/OpenPrinting/libppd"
+
+[source]
+url = "https://github.com/OpenPrinting/libppd/releases/download/{version}/libppd-{version}.tar.xz"
+sha256 = "3fa341cc03964046d2bf6b161d80c1b4b2e20609f38d860bcaa11cb70c1285e4"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--disable-mutool", "--disable-static", "--with-pdftops=hybrid", "--enable-ghostscript", "--enable-pdftops", "--disable-acroread"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: libcups (`kbuild import --with-dependencies libppd` imports them too).
+dependencies = ["glibc", "cups", "libcupsfilters", "zlib", "gcc-runtime"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

@@ -1,0 +1,36 @@
+# Kbuild recipe for lame, imported from Arch Linux's lame 4.0-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/lame). `kbuild build lame` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "lame"
+version = "4.0"
+summary = "A high quality MPEG Audio Layer III (MP3) encoder"
+license = "LGPL-2.0-only"
+homepage = "http://lame.sourceforge.net/"
+
+[source]
+url = "https://sourceforge.net/projects/lame/files/lame/{version}/lame-{version}.tar.gz"
+sha256 = "3df5124d5ad3a98312ffd7ba6a9b36230e4f8a3e66d3ce0f425e336c32d216eb"
+# The checksum matches the BLAKE2B checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--enable-nasm", "--enable-shared", "--disable-static", "--disable-frontend"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: mpg123 (`kbuild import --with-dependencies lame` imports them too).
+dependencies = ["glibc", "mpg123"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/libmp3lame.so.0"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

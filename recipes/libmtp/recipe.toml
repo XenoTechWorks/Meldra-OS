@@ -1,0 +1,35 @@
+# Kbuild recipe for libmtp, imported from Arch Linux's libmtp 1.1.23-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libmtp). `kbuild build libmtp` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libmtp"
+version = "1.1.23"
+summary = "Library implementation of the Media Transfer Protocol"
+license = "LGPL-2.1-or-later"
+homepage = "http://libmtp.sourceforge.net"
+
+[source]
+url = "https://downloads.sourceforge.net/libmtp/libmtp-{version}.tar.gz"
+sha256 = "74a2b6e8cb4a0304e95b995496ea3ac644c29371649b892b856e22f12a0bdeed"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--with-udev=/usr/lib/udev"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "libgcrypt", "libusb"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/mtp-albumart", "usr/bin/mtp-albums", "usr/bin/mtp-connect", "usr/bin/mtp-delfile", "usr/bin/mtp-detect", "usr/bin/mtp-emptyfolders"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

@@ -1,0 +1,44 @@
+# Kbuild recipe for libcap-ng, imported from Arch Linux's libcap-ng 1.0-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libcap-ng). `kbuild build libcap-ng` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libcap-ng"
+version = "1.0"
+summary = "Library for Linux capabilities (OpenVPN drops privileges with it)"
+license = "LGPL-2.1-or-later"
+homepage = "https://people.redhat.com/sgrubb/libcap-ng/"
+
+[source]
+url = "https://github.com/stevegrubb/libcap-ng/archive/v{version}/libcap-ng-{version}.tar.gz"
+sha256 = "c6d1d1bff16023846300bf73b6b06339a1c0753a9c0557500bc3d71e7764f865"
+# The checksum matches the BLAKE2B checksum in Arch's PKGBUILD.
+
+[build]
+script = """
+# The GitHub archive has no generated configure, and automake insists on a NEWS file it does not carry.
+cd "$SRC"
+touch NEWS
+autoreconf -fi
+CC="$CC" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" ./configure --build=x86_64-pc-linux-gnu --host=x86_64-unknown-linux-gnu \\
+    --prefix=/usr --libdir=/usr/lib --disable-static --without-python3 --disable-zos-remote
+make -j"$JOBS"
+make install DESTDIR="$DESTDIR"
+"""
+# meson, cmake, autotools, make or script.
+system = "script"
+
+# Extra options for the build system.
+options = ["--disable-static", "--without-python3", "--disable-zos-remote"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/libcap-ng.so.0"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

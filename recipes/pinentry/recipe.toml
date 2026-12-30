@@ -1,0 +1,38 @@
+# Kbuild recipe for pinentry, imported from Arch Linux's pinentry 1.3.3-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/pinentry). `kbuild build pinentry` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "pinentry"
+version = "1.3.3"
+summary = "Collection of simple PIN or passphrase entry dialogs which utilize the Assuan protocol"
+license = "GPL"
+homepage = "https://gnupg.org/related_software/pinentry/"
+
+[source]
+url = "https://www.gnupg.org/ftp/gcrypt/pinentry/pinentry-{version}.tar.bz2"
+sha256 = "c2970f16d6afb66ecddfca767d743936c86239bff936eed7fd7597a678414b63"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Extra options for the build system.
+options = ["--enable-pinentry-gnome3", "--enable-pinentry-curses", "--enable-libsecret", "--disable-pinentry-qt", "--disable-pinentry-qt5", "--disable-pinentry-gtk2", "--disable-pinentry-emacs", "--disable-inside-emacs", "--disable-pinentry-fltk", "--disable-pinentry-tqt", "--disable-pinentry-efl"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Arch also ships pinentry (copied to files/; install them in post-install if wanted).
+dependencies = ["glibc", "ncurses", "libsecret", "glib", "libassuan", "libgpg-error", "gcr3"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/pinentry-curses", "usr/bin/pinentry-gnome3"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = """
+# The GNOME prompt, which falls back to the text one without a desktop.
+ln -sf pinentry-gnome3 "$DESTDIR/usr/bin/pinentry"
+"""

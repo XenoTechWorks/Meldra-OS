@@ -1,0 +1,8 @@
+#%PAM-1.0
+# Logins over SSH (sshd). Meldra has no system-remote-login stack: this is the same as greetd's, without the
+# graphical session settings. sshd itself starts only when enabled (Mantle: [services] sshd = true).
+auth      required  pam_unix.so
+account   required  pam_unix.so
+password  required  pam_unix.so sha512 shadow
+session   required  pam_unix.so
+session   optional  pam_elogind.so

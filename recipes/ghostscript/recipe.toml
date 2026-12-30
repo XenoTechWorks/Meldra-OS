@@ -1,0 +1,69 @@
+# Kbuild recipe for ghostscript, imported from Arch Linux's ghostscript 10.08.1-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/ghostscript). `kbuild build ghostscript` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "ghostscript"
+version = "10.08.1"
+summary = "An interpreter for the PostScript language"
+license = "AGPL-3.0-or-later"
+homepage = "https://www.ghostscript.com/"
+
+[source]
+url = "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10081/ghostscript-{version}.tar.xz"
+sha256 = "d0fd005b1c4bdefdc7f4810c944854475579cd0d64dfdb4aca45203d8744eca8"
+# The checksum matches the SHA512 checksum in Arch's PKGBUILD.
+
+[build]
+script = """
+# Ghostscript carries copies of the libraries it uses; remove those Meldra has, as distributions do, so it uses
+# Meldra's (and gets their security fixes). Its own lcms2mt fork, jbig2dec, OpenJPEG copy and fonts stay.
+cd "$SRC"
+rm -rf freetype jpeg libpng tiff zlib brotli tesseract leptonica
+# Meldra's CUPS ships no cups-config, and the build machine's would describe its own CUPS: answer for Meldra's.
+mkdir -p "$BUILD"
+cat > "$BUILD/cups-config" <<'CUPS'
+#!/bin/sh
+for option in "$@"; do
+    case "$option" in
+        --libs) case " $* " in *" --image "*) echo "-lcupsimage -lcups" ;; *) echo "-lcups" ;; esac ;;
+        --cflags|--ldflags) echo "" ;;
+        --serverbin) echo /usr/lib/cups ;;
+        --serverroot) echo /etc/cups ;;
+        --datadir) echo /usr/share/cups ;;
+        --version) echo 2.4 ;;
+    esac
+done
+CUPS
+chmod +x "$BUILD/cups-config"
+# Its configure looks for a host-prefixed pkg-config and otherwise falls back to a check that fails: name the one to use.
+PKGCONFIG="$(command -v pkg-config)" ac_cv_path_PKGCONFIG="$(command -v pkg-config)" \\
+CUPSCONFIG="$BUILD/cups-config" ac_cv_path_CUPSCONFIG="$BUILD/cups-config" \\
+CC="$CC" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" ./configure --build=x86_64-pc-linux-gnu --host=x86_64-unknown-linux-gnu \\
+    --prefix=/usr --sysconfdir=/etc --localstatedir=/var --libdir=/usr/lib \\
+    --without-x --disable-gtk --with-drivers=ALL --with-fontpath=/usr/share/fonts --without-versioned-path \\
+    --enable-fontconfig --enable-freetype --enable-cups --without-libpaper --disable-compile-inits \\
+    --with-system-libtiff --without-tesseract --with-ijs --with-jbig2dec --disable-hidden-visibility
+make -j"$JOBS" so all
+make install install-so DESTDIR="$DESTDIR"
+"""
+# meson, cmake, autotools, make or script.
+system = "script"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--without-x", "--disable-gtk", "--with-drivers=ALL", "--with-fontpath=/usr/share/fonts", "--without-versioned-path", "--enable-fontconfig", "--enable-freetype", "--enable-cups", "--without-libpaper", "--disable-compile-inits", "--with-system-libtiff", "--without-tesseract"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Left out (Meldra has no equivalent): sh.
+# Not on Meldra yet, so not listed: libxt, libcups, jbig2dec, libpaper, ijs, openjpeg2, libidn, gdk-pixbuf2 (`kbuild import --with-dependencies ghostscript` imports them too).
+dependencies = ["glibc", "fontconfig", "freetype", "zlib", "libpng", "libjpeg-turbo", "libtiff", "cups", "gcc-runtime"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/gs", "usr/lib/libgs.so.10"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

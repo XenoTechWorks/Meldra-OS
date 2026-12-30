@@ -1,0 +1,35 @@
+# Kbuild recipe for gtkmm-4.0, imported from Arch Linux's gtkmm-4.0 4.24.0-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/gtkmm-4.0). `kbuild build gtkmm-4.0` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "gtkmm-4.0"
+version = "4.22.0"
+summary = "C++ bindings for GTK 4"
+license = "LGPL-2.1-or-later"
+homepage = "https://www.gtkmm.org/"
+
+[source]
+url = "https://download.gnome.org/sources/gtkmm/4.22/gtkmm-{version}.tar.xz"
+sha256 = "2e8a21b4b0725f620e33aaee0cd343ed121b533275b632896619b1c89e96de67"
+# The checksum taken from this download of the 4.24.0 tag archive (Arch checks the git tree instead).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "meson"
+
+# Extra options for the build system.
+options = ["-Dbuild-documentation=false", "-Dbuild-tests=false"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: gdk-pixbuf2, libsigc++-3.0, vulkan-icd-loader (`kbuild import --with-dependencies gtkmm-4.0` imports them too).
+dependencies = ["glibc", "cairo", "cairomm-1.16", "glib", "glibmm-2.68", "graphene", "gtk", "gcc-runtime", "pangomm-2.48", "libsigc++-3.0", "gdk-pixbuf"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = []
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

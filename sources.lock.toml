@@ -1973,3 +1973,117 @@ downloads = [
   { url = "https://raw.githubusercontent.com/googlefonts/noto-emoji/v2.051/fonts/NotoColorEmoji.ttf", file = "NotoColorEmoji-2.051.ttf", sha256 = "72a635cb3d2f3524c51620cdde406b217204e8a6a06c6a096ff8ed4b5fd6e27b", install = { "." = "usr/share/fonts/noto/NotoColorEmoji.ttf" } },
   { url = "https://raw.githubusercontent.com/googlefonts/noto-emoji/v2.051/fonts/LICENSE", file = "noto-emoji-2.051-LICENSE", sha256 = "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2", install = { "." = "usr/share/licenses/noto-emoji-fonts/LICENSE" } },
 ]
+
+[host_tools.vala]
+version = "0.56.19"
+url = "https://download.gnome.org/sources/vala/0.56/vala-0.56.19.tar.xz"
+sha256 = "5ad7cbbfcc0de61b403d6797c9ef60455bfbebd8e162aec33b5b0b097adfb9d5"
+role = "valac and vapigen for Vala programs (build-time host tool, built from source); official GNOME sha256sum"
+
+[host_tools.gperf]
+version = "3.3"
+url = "https://ftp.gnu.org/gnu/gperf/gperf-3.3.tar.gz"
+sha256 = "fd87e0aba7e43ae054837afd6cd4db03a3f2693deb3619085e6ed9d8d9604ad8"
+role = "perfect-hash generator some builds run (build-time host tool, built from source; computed on download)"
+
+[host_tools.itstool]
+version = "2.0.7"
+url = "https://files.itstool.org/itstool/itstool-2.0.7.tar.bz2"
+sha256 = "6b9a7cd29a12bb95598f5750e8763cee78836a1a207f85b74d8b3275b27e87ca"
+role = "translates help pages and AppStream files during GNOME app builds (build-time host tool; computed on download)"
+
+[gnome.gnome_calculator]
+version = "50.0"
+url = "https://download.gnome.org/sources/gnome-calculator/50/gnome-calculator-50.0.tar.xz"
+sha256 = "8053d6891565e882874b65c1db51c5bf310005eb788b8bac3546390743350a90"
+role = "official GNOME sha256sum"
+
+[gnome.baobab]
+version = "50.0"
+url = "https://download.gnome.org/sources/baobab/50/baobab-50.0.tar.xz"
+sha256 = "573c84f15f5f963a440500f6f43412c928ac2335f6b69dcb58f1a1fe5201024b"
+role = "official GNOME sha256sum"
+
+[gnome.gnome_system_monitor]
+version = "50.0"
+url = "https://download.gnome.org/sources/gnome-system-monitor/50/gnome-system-monitor-50.0.tar.xz"
+sha256 = "a4138aa754b4584c46de91fad1d685e27b12bc2457de761863b6be02d84c4862"
+role = "official GNOME sha256sum"
+
+[gnome.file_roller]
+version = "44.8"
+url = "https://download.gnome.org/sources/file-roller/44/file-roller-44.8.tar.xz"
+sha256 = "40a560efe9fff957376fd92358580839acc79e2065addbf8491f7a14438c5755"
+role = "official GNOME sha256sum"
+
+[gnome.gnome_disk_utility]
+version = "46.1"
+url = "https://download.gnome.org/sources/gnome-disk-utility/46/gnome-disk-utility-46.1.tar.xz"
+sha256 = "c24e9439a04d70bcfae349ca134c7005435fe2b6f452114df878bff0b89bbffe"
+role = "official GNOME sha256sum"
+
+[gnome.gnome_calendar]
+version = "50.0"
+url = "https://download.gnome.org/sources/gnome-calendar/50/gnome-calendar-50.0.tar.xz"
+sha256 = "4b75df071a52d98fb35e647d018030129d24d9007790d02457746c98617aeab0"
+role = "official GNOME sha256sum"
+
+[gnome.loupe]
+version = "50.0"
+url = "https://download.gnome.org/sources/loupe/50/loupe-50.0.tar.xz"
+sha256 = "7ae4fbae5e19316aa640c56f80dc5a791448a62dd8f0ff06e29a58bad813a994"
+role = "official GNOME sha256sum"
+
+[gnome.papers]
+version = "50.3"
+url = "https://download.gnome.org/sources/papers/50/papers-50.3.tar.xz"
+sha256 = "3ed2b22d4894351f02441e8688a0603b651226bfd510129f952780035e3ad24a"
+role = "official GNOME sha256sum"
+
+[gnome.showtime]
+version = "50.1.1"
+url = "https://download.gnome.org/sources/showtime/50/showtime-50.1.1.tar.xz"
+sha256 = "6918222ef2e823ee06b8b63493e9c16317f01b8fb52148dfaaebde14443b4ebe"
+role = "official GNOME sha256sum"
+
+[gnome.decibels]
+version = "49.6.1"
+url = "https://download.gnome.org/sources/decibels/49/decibels-49.6.1.tar.xz"
+sha256 = "9a67ba14df23517c849fcfdea764c73a241e59055299b125e98aeab2a7801ad5"
+role = "official GNOME sha256sum"
+
+[gnome.snapshot]
+version = "50.0"
+url = "https://download.gnome.org/sources/snapshot/50/snapshot-50.0.tar.xz"
+sha256 = "ec9daf9883eb90330911bb51e6b69eed8c9dbdd5438e864adc90ee55a5fe9eed"
+role = "official GNOME sha256sum"
+
+[gnome.gnome_software]
+version = "50.4"
+url = "https://download.gnome.org/sources/gnome-software/50/gnome-software-50.4.tar.xz"
+sha256 = "5c1fcbc719e5253c029a7b75cb14a8a8ba408ffeee4d945fc90182b174f8a3f3"
+role = "official GNOME sha256sum"
+
+[gnome.gvfs]
+version = "1.62.0"
+url = "https://download.gnome.org/sources/gvfs/1.62/gvfs-1.62.0.tar.xz"
+sha256 = "dd8e6c255fd3bed5eeb190b59027c88b38e63c1be0932ddce9cfeb48f3c43d0f"
+role = "official GNOME sha256sum"
+
+[host_tools.typescript]
+version = "5.9.3"
+url = "https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz"
+sha256 = "npm-verified"
+role = "tsc, the TypeScript compiler Decibels is built with (build-time host tool; npm install --prefix build/host-tools/typescript typescript@5.9.3, checked by npm against the registry's integrity hash)"
+
+[host_tools.pyparsing]
+version = "3.3.4"
+url = "https://files.pythonhosted.org/packages/ec/8b/ce4d6756098c77d74e9a6d7c9c3f705d72c66f9e05f4af7a0305c6a2dbb3/pyparsing-3.3.4-py3-none-any.whl"
+sha256 = "908d480b884e4c8418067f47abf4c4a90ac920b2b4e9436d6ca18080337b2dac"
+role = "Flatpak's build-time variant schema compiler imports it (build-time Python module; PyPI sha256)"
+
+[host_tools.parse_yapp]
+version = "1.21"
+url = "https://cpan.metacpan.org/authors/id/W/WB/WBRASWELL/Parse-Yapp-1.21.tar.gz"
+sha256 = "3810e998308fba2e0f4f26043035032b027ce51ce5c8a52a8b8e340ca65f13e5"
+role = "Samba's IDL compiler (pidl) imports Parse::Yapp at build time (pure-Perl module; MetaCPAN sha256)"

@@ -1,0 +1,48 @@
+# Kbuild recipe for cronie, imported from Arch Linux's cronie 1.8.0-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/cronie). `kbuild build cronie` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "cronie"
+version = "1.8.0"
+summary = "Daemon that runs specified programs at scheduled times and related tools"
+license = "custom:BSD"
+homepage = "https://github.com/cronie-crond/cronie/"
+
+[source]
+url = "https://github.com/cronie-crond/cronie/releases/download/cronie-{version}/cronie-{version}.tar.gz"
+sha256 = "5092c8604390df268965495198a809e7c76577156d747355cfe3ee2c6535d70b"
+# The checksum taken from this download of the release archive (Arch builds from the git tag cronie-1.8.0, so its checksum cannot be compared).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["--enable-anacron", "--with-inotify", "--with-pam", "--without-selinux", "--without-audit"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: run-parts (`kbuild import --with-dependencies cronie` imports them too).
+# Arch also ships 10-cronie.hook, cron-deny, crontab, default-anacron (copied to files/; install them in post-install if wanted).
+dependencies = ["glibc", "linux-pam"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/sbin/crond", "usr/bin/crontab", "usr/sbin/anacron", "usr/bin/run-parts"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = """
+# The hourly jobs, and anacron for the daily, weekly and monthly ones (so they still run on a computer that was off
+# at the time): cronie's own files. No mail server: job output is not mailed (MAILTO empty).
+install -Dm755 "$RECIPE/files/run-parts" usr/bin/run-parts
+install -Dm644 "$SRC/contrib/0hourly" etc/cron.d/0hourly
+install -Dm755 "$SRC/contrib/0anacron" etc/cron.hourly/0anacron
+install -Dm644 "$SRC/contrib/anacrontab" etc/anacrontab
+install -Dm644 "$RECIPE/files/crontab" etc/crontab
+install -Dm644 "$RECIPE/files/default-anacron" etc/default/anacron
+sed -i 's/^MAILTO=root$/MAILTO=""/' etc/cron.d/0hourly etc/anacrontab
+mkdir -p etc/cron.daily etc/cron.weekly etc/cron.monthly var/spool/anacron var/spool/cron
+"""

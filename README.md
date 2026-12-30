@@ -40,6 +40,14 @@ breaking Linux compatibility.
 
 - **Three desktops**, one ISO each: GNOME 50, Budgie 10.10 and COSMIC, with Firefox, Files, a terminal and
   Settings.
+- **The everyday apps**: Image Viewer, Videos, Music, Document Viewer, Archive Manager, Calculator, Calendar, Disks,
+  Disk Usage, System Monitor and Camera, and **Software** with Flathub ready for anything else
+  ([what comes ready](docs/everyday.md)).
+- **Media that plays**: H.264, H.265, VP9, AV1, AAC, MP3 and more through GStreamer and FFmpeg.
+- **Phones, cameras and network shares** in Files (MTP, SMB, NFS, SFTP), printers found on their own (CUPS,
+  driverless printing, Gutenprint), network time, and every language in UTF-8.
+- **A firewall on by default** (nftables), SSH (the server a switch away), WireGuard and OpenVPN, power profiles,
+  cron and log rotation; git, GnuPG, Perl, make and `man` for developers, gcc one command away.
 - **Intel, AMD and NVIDIA graphics** through Mesa 26 (iris/ANV, radeonsi/RADV, nouveau/NVK), plus CPU microcode,
   laptop drivers, SOF audio, Wi-Fi and Bluetooth firmware.
 - **Secure Boot:** Microsoft-signed shim → signed GRUB → signed kernel → signed modules. You enroll Meldra's key

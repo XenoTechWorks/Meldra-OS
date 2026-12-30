@@ -119,10 +119,26 @@ fails, its error lines and the end of the log are shown.
 
 ## Recipes so far
 
-acl, attr, bc, btop, bzip2, file, fprintd, htop, jq, libevent, libfprint, libidn2, libtirpc, libunwind, lsof, nnn,
-pkgconf, rsync, strace, tmux, tree, unzip, wget, which, xxhash, zip and zstd are built. git (with Perl and its modules) is imported
-but not built yet. Meldra's own packages are still built by the Python recipes in `tools/build_gnome_platform.py`;
-moving them to Kbuild recipes is on the [roadmap](roadmap.md).
+- **Tools:** acl, attr, bc, btop, bzip2, file, htop, jq, lsof, nnn, pkgconf, rsync, strace, tmux, tree, unzip, wget,
+  which, xxhash, zip, zstd; git, make, Perl, man-db and groff; GnuPG (with libassuan, libksba, npth, pinentry);
+  binutils and gcc (`sudo kiln -S gcc`, not on the images).
+- **System services:** OpenSSH, chrony, cronie and logrotate, nftables and iptables (with libmnl, libnftnl and the
+  netfilter libraries), Avahi and nss-mdns, power-profiles-daemon, fprintd and libfprint.
+- **VPNs:** wireguard-tools, OpenVPN and NetworkManager-openvpn.
+- **Media:** FFmpeg, x264, x265, libvpx, opus, LAME, FLAC, libtheora, libva, mpg123; GStreamer's good, bad and ugly
+  plugins, gst-libav, and the GTK 4 video sink from gst-plugins-rs.
+- **Apps' libraries:** Flatpak (with OSTree, GPGME, xdg-dbus-proxy), Poppler, OpenJPEG, Exempi, libdvdread, the
+  C++ bindings (libsigc++, glibmm, cairomm, pangomm, gtkmm) for System Monitor, libmtp, libnfs, libgphoto2 and a
+  client-only Samba for gvfs.
+- **Printing:** qpdf, libcupsfilters, libppd, cups-filters, cups-browsed, Ghostscript, Gutenprint.
+
+The GNOME stack and most of Meldra's own packages are still built by the Python recipes in
+`tools/build_gnome_platform.py`, which can depend on Kbuild packages (a recipe's version pins it); moving them to
+Kbuild recipes is on the [roadmap](roadmap.md).
+
+Build-machine tools some recipes need (valac, gperf, nasm, itstool, TypeScript's tsc, pyparsing and Parse::Yapp) are
+pinned in `sources.lock.toml` and built into `build/host-tools` by `tools/build_host_tools.py`; Kbuild puts them on
+`PATH`, `PYTHONPATH` and `PERL5LIB`.
 
 C++ programs carry their own copy of the C++ runtime (`-static-libstdc++`), because the build machine's g++ can be
 newer than Meldra's gcc-runtime. Upstream builds that ask git for a version cannot see the Meldra checkout the
