@@ -139,9 +139,9 @@ Run `make status` to see repository-backed gates rather than subjective percenta
 - [x] Kbuild: build packages from TOML recipes (`kbuild`, `recipes/`, [docs](kbuild.md)), with sealed checks and
   a recipe browser, and `kbuild import` from Arch Linux's packaging. 25 packages built (htop, tmux, btop, rsync,
   wget, strace, zstd...).
-- [ ] Build git and Perl (imported, not built yet).
+- [x] Build git and Perl (git 2.56.1 and Perl 5.44.0, on the images).
 - [ ] Move Meldra's own packages from the Python recipes in `tools/build_gnome_platform.py` to Kbuild recipes.
-- [ ] A compiler package, so Kbuild can run on Meldra itself.
+- [ ] Kbuild running on Meldra itself: the compiler package exists (gcc 15.2.0, binutils 2.47); not tried yet.
 - [x] Kiln system states and rollback: `kiln states`, `kiln rollback [N]` (`docs/updates.md`), tested in QEMU.
   - [x] Roll back by itself when an update fails partway: a failed or interrupted transaction undoes itself, and one
     cut off by power loss is undone at the next boot (`kiln recover`), tested in QEMU with `kill -9`.
