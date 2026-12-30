@@ -1,0 +1,38 @@
+# Kbuild recipe for meson, imported from Arch Linux's meson 1.13.1-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/meson). `kbuild build meson` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "meson"
+version = "1.13.1"
+summary = "High productivity build system"
+license = "Apache-2.0"
+homepage = "https://mesonbuild.com/"
+
+[source]
+url = "https://github.com/mesonbuild/meson/releases/download/{version}/meson-{version}.tar.gz"
+sha256 = "5d9174368bcbd90902a8283311ac28f8d8a4aca7e0a01a8da4d547917add3cf2"
+# The checksum taken from this download of the release archive (Arch builds from the git tag 1.13.1, so its checksum cannot be compared).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "script"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Not on Meldra yet, so not listed: python-tqdm (`kbuild import --with-dependencies meson` imports them too).
+# Arch also ships arch-meson, arch-meson-check-wraps, cross-lib32, native-clang (copied to files/; install them in post-install if wanted).
+dependencies = ["python", "ninja"]
+build-dependencies = []
+expect = ["usr/bin/meson"]
+post-install = ""
+# Meson as one file, made by its own packaging script: a Python zip application that runs with Meldra's python3.
+script = """
+cd "$SRC"
+mkdir -p "$DESTDIR/usr/bin"
+python3 packaging/create_zipapp.py --outfile "$DESTDIR/usr/bin/meson" --interpreter /usr/bin/python3 .
+chmod 755 "$DESTDIR/usr/bin/meson"
+install -Dm644 man/meson.1 "$DESTDIR/usr/share/man/man1/meson.1"
+"""

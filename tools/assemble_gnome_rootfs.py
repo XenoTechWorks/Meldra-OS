@@ -42,6 +42,8 @@ ROOTS = (
     "meldra-crypt-initramfs",
     # The Secure Boot chain the installer and ISO use: shim, MokManager, Meldra's signed GRUB.
     "meldra-boot",
+    # Signed unified kernel images: the kernel, microcode, initramfs and command line under one signature.
+    "meldra-uki",
     # Hardware testing: meldra-hwreport writes what works on this computer to a text file.
     "meldra-hwreport",
     # Checks the user's password (or fingerprint) for GNOME Shell's lock screen and for recovery mode.
@@ -84,6 +86,11 @@ ROOTS = (
     "iana-etc",
     # VPNs (WireGuard is built into NetworkManager; OpenVPN through its plugin) and power profiles.
     "wireguard-tools", "openvpn", "networkmanager-openvpn", "power-profiles-daemon",
+    # Games: Steam and Wine come from Flathub with their own 32-bit libraries; these udev rules let Steam use
+    # controllers and VR headsets.
+    "steam-devices",
+    # Hardware video decoding on Intel (Broadwell and newer: iHD; older: i965); AMD and NVIDIA's are in Mesa.
+    "intel-media-driver", "libva-intel-driver", "libva-utils",   # vainfo: what the card can decode
 )
 
 # Budgie (on labwc) instead of GNOME Shell; the GNOME apps, drivers and base services stay the same.
@@ -108,10 +115,13 @@ COSMIC_ONLY = (
     "open-sans-fonts", "noto-sans-mono-fonts",   # COSMIC's interface and monospace fonts
 )
 GNOME_APPS = ("gnome-console", "gnome-text-editor", "nautilus")
+# GNOME's session services that COSMIC replaces (cosmic-settings-daemon); Budgie's session runs them. Nothing else
+# in the COSMIC image reads their settings or links libgnome-desktop, which leaves with them.
+GNOME_SERVICES = ("gnome-settings-daemon",)
 DESKTOP_ROOTS = {
     "gnome": ROOTS,
     "budgie": tuple(name for name in ROOTS if name not in GNOME_ONLY) + BUDGIE_ONLY,
-    "cosmic": tuple(name for name in ROOTS if name not in GNOME_ONLY + GNOME_APPS) + COSMIC_ONLY,
+    "cosmic": tuple(name for name in ROOTS if name not in GNOME_ONLY + GNOME_APPS + GNOME_SERVICES) + COSMIC_ONLY,
 }
 SESSION_COMMAND = {"gnome": "/usr/libexec/meldra/start-gnome", "budgie": "/usr/libexec/meldra/start-budgie",
                    "cosmic": "/usr/libexec/meldra/start-cosmic"}

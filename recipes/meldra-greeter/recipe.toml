@@ -1,0 +1,26 @@
+# Kbuild recipe for meldra-greeter, one of Meldra's own packages: built from this repository (desktop/, init/).
+# `kbuild build meldra-greeter` turns it into meldra-greeter-0.1.0.kiln.
+
+[package]
+name = "meldra-greeter"
+version = "0.1.0"
+summary = "Meldra's login screen for greetd, with greetd's configuration and PAM stacks"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+
+[source]
+path = ["desktop", "init"]
+
+[build]
+system = "script"
+dependencies = ["glib", "gtk", "json-glib", "greetd", "cage", "seatd", "linux-pam", "elogind"]
+build-dependencies = []
+expect = ["usr/libexec/meldra/meldra-greeter", "etc/greetd/config.toml"]
+script = """
+$CC $CFLAGS -std=gnu11 -Wall -Wextra -Werror -o meldra-greeter "$SRC/desktop/meldra-greeter.c" $(pkg-config --cflags --libs gtk4 json-glib-1.0)
+install -Dm755 meldra-greeter "$DESTDIR/usr/libexec/meldra/meldra-greeter"
+install -Dm644 "$SRC/init/greetd/config.toml" "$DESTDIR/etc/greetd/config.toml"
+install -Dm644 "$SRC/init/greetd/session-env.conf" "$DESTDIR/etc/meldra/session-env.conf"
+install -Dm644 "$SRC/init/pam.d/greetd" "$DESTDIR/etc/pam.d/greetd"
+install -Dm644 "$SRC/init/pam.d/greetd-greeter" "$DESTDIR/etc/pam.d/greetd-greeter"
+"""

@@ -38,8 +38,9 @@ labwc-plan:
 gnome-plan:
 	python3 tools/resolve_profile.py meldra-gnome
 
-packages: build/hearth
-	python3 tools/build_core_packages.py --hearth build/hearth --busybox $(BUSYBOX) --output build/packages
+packages:
+	python3 tools/build_core_packages.py --busybox $(BUSYBOX) --output build/packages
+	kbuild/kbuild build hearth kiln
 
 graphics-packages: glibc
 	python3 tools/build_graphics_packages.py --output build/packages

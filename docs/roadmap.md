@@ -36,14 +36,22 @@ security maintenance, upgrades, broad hardware testing, and release engineering.
 - [x] Updates: `meldra-update` with a signed index, rollback protection and `kiln upgrade` (`docs/updates.md`).
   - [x] Publish the first index: public since 2026-12-22 at the GitHub release `updates` (index 5, 308
     packages), checked from an installed system.
-  - [ ] A graphical updater, and automatic checks.
+  - [x] A graphical updater, and automatic checks: Software Updates (`meldra-updater`, GTK 4) lists what is
+    waiting and installs it through polkit; cron runs `meldra-update check` ten minutes after boot and every six
+    hours, and the desktop shows a notification once per new index (`automatic-check` in Mantle). The window
+    and the check were tried on the GNOME live ISO in QEMU.
 - [x] A full step-by-step installer (keyboard, time zone, erase or alongside, encryption, swap, account, summary).
-  - [ ] Update `tools/install_gui_smoke.py` for the new installer window.
+  - [x] Update `tools/install_gui_smoke.py` for the new installer window: it goes through all seven steps by
+    widget name over the accessibility bus (`tools/atspi_driver.py`), checks that mismatched passwords and an
+    unacknowledged erase are refused before the disk is touched, then boots the installed disk (with
+    `--secure-boot`: Secure Boot enforcing) and logs in. Passed on 2026-12-30.
 - [x] Fonts: Noto Sans CJK (Chinese, Japanese, Korean), Noto Color Emoji, and each desktop's own interface
   fonts (Adwaita Sans/Mono, Open Sans, Noto Sans Mono), with the font cache built into the image.
 - [x] Secure Boot: shim (Microsoft-signed) → signed GRUB 2.14 → signed kernel → signed modules, on the ISO and on
   installed systems (`docs/secure-boot.md`). Checked in QEMU with Microsoft's keys.
-  - [ ] Signed unified kernel images, so the initramfs and kernel command line are covered too.
+  - [x] Signed unified kernel images, so the initramfs and kernel command line are covered too (`meldra-uki`:
+    systemd-stub 263 with the kernel, microcode, initramfs and command line; GRUB chainloads it). An installed disk
+    booted through it with Secure Boot enforcing in QEMU. The GRUB menu file itself is still unsigned.
 - [x] Real-hardware readiness: microcode, laptop drivers (I2C touchpads, battery, backlight, vendor extras), Intel
   SOF audio, Intel VMD, NVIDIA GSP firmware and NVK, `meldra-hwreport` and `docs/hardware-testing.md`.
   - [ ] Test on physical machines: Intel and AMD laptops, an NVIDIA desktop.
@@ -65,7 +73,8 @@ What people reach for in the first hour, on every desktop. Checked on the GNOME 
   Installing an app was not tried in the VM.
 - [x] Media codecs: GStreamer's good, bad and ugly plugins and gst-libav on FFmpeg (H.264, H.265, VP8/9, AAC,
   MP3...), dav1d for AV1, and the GTK 4 video sink.
-  - [ ] Hardware video decoding: Mesa's VA-API drivers (and Intel's media driver).
+  - [x] Hardware video decoding: Mesa's VA-API drivers (radeonsi, nouveau, virtio), Intel's media driver (iHD,
+    Broadwell and newer) and the older i965 driver, and `vainfo`. Checked in QEMU with virgl; no real GPU yet.
 - [x] Phones (MTP), cameras, Windows and NAS shares (SMB), NFS, SFTP and the trash in Files, through gvfs (its
   backends are installed and gvfsd runs; no phone or share tried yet).
 - [x] Network time (chrony, synchronised in the VM), local network discovery (Avahi: `meldra.local` resolves),
@@ -85,7 +94,10 @@ What people reach for in the first hour, on every desktop. Checked on the GNOME 
 - [x] A package list for Repology (`repology.json` beside the update index; `docs/updates.md`): upstream names and
   versions, summary, licence, homepage, source and recipe for all 432 packages.
   - [ ] Ask Repology to add it (an issue at repology/repology-updater; the project's owner should send it).
-- [ ] 32-bit libraries for Steam and Wine: needs an i686 build of glibc, Mesa and their dependencies.
+- [x] Steam and Wine: through Flathub (Steam, Bottles), which carries its own 32-bit libraries; the kernel runs
+  32-bit programs, and controllers work (Valve's udev rules in `steam-devices`, uinput, seat access through
+  elogind's ACLs: the logged-in user can open `/dev/uinput`, others cannot). See `docs/everyday.md`.
+  - [ ] Native 32-bit packages (an i686 glibc, Mesa and their dependencies) for running Steam outside Flatpak.
 
 ### M1 — Accessibility, website, login, boot output
 
@@ -109,7 +121,8 @@ What people reach for in the first hour, on every desktop. Checked on the GNOME 
   - [x] Smoke tests for every desktop: `make gnome-smoke`, `make budgie-smoke`, `make cosmic-smoke`.
   - [x] Live ISOs no longer unpack into RAM: the root is a zstd squashfs read from the medium under a RAM overlay
     (`build_iso.py --rootfs`), so COSMIC boots in 2 GB (about 600 MB in use at the desktop) instead of 6 GB.
-  - [ ] Leave the GNOME services COSMIC does not use out of its image.
+  - [x] Leave the GNOME services COSMIC does not use out of its image (gnome-settings-daemon and gnome-desktop;
+    the COSMIC ISO boots to its desktop without them, about 780 MB in use).
 
 ### M4 — KDE Plasma
 
@@ -143,8 +156,11 @@ Run `make status` to see repository-backed gates rather than subjective percenta
   a recipe browser, and `kbuild import` from Arch Linux's packaging. 25 packages built (htop, tmux, btop, rsync,
   wget, strace, zstd...).
 - [x] Build git and Perl (git 2.56.1 and Perl 5.44.0, on the images).
-- [ ] Move Meldra's own packages from the Python recipes in `tools/build_gnome_platform.py` to Kbuild recipes.
-- [ ] Kbuild running on Meldra itself: the compiler package exists (gcc 15.2.0, binutils 2.47); not tried yet.
+- [x] Move Meldra's own packages from the Python recipes in `tools/build_gnome_platform.py` to Kbuild recipes
+  (Hearth, Kiln, Mantle, the session, greeter, installer, updater, initramfs...: `source.path` in `docs/kbuild.md`).
+  The boot files (`meldra-boot`, `meldra-uki`) stay in Python: they sign with the Secure Boot key.
+- [x] Kbuild running on Meldra itself: gcc, binutils and the build tools (patch, meson, ninja, cmake) as packages;
+  make, autotools, meson and cmake recipes built on the GNOME live ISO in QEMU (`docs/kbuild.md`).
 - [x] Kiln system states and rollback: `kiln states`, `kiln rollback [N]` (`docs/updates.md`), tested in QEMU.
   - [x] Roll back by itself when an update fails partway: a failed or interrupted transaction undoes itself, and one
     cut off by power loss is undone at the next boot (`kiln recover`), tested in QEMU with `kill -9`.

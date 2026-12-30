@@ -1,0 +1,5 @@
+# Kernel modules that packages or the administrator want loaded at boot, one name per line in
+# /usr/lib/modules-load.d/*.conf and /etc/modules-load.d/*.conf (# starts a comment), as on other Linux systems.
+description=Load kernel modules listed in modules-load.d
+command=for list in /usr/lib/modules-load.d/*.conf /etc/modules-load.d/*.conf; do [ -f "$list" ] || continue; /bin/sed 's/#.*//' "$list" | while read -r module; do [ -n "$module" ] && /usr/sbin/modprobe "$module"; done; done; true
+respawn=no

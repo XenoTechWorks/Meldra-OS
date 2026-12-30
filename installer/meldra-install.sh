@@ -346,6 +346,11 @@ cp /boot/vmlinuz "$efi/vmlinuz"
 cp /boot/ucode.img "$efi/ucode.img"
 cp /usr/lib/meldra/crypt-root-initramfs.img "$efi/initrd.img"
 rm -f "$efi/meldra.efi"
+# Meldra's signed unified kernel images (meldra-uki): the boot menu chainloads them, so with Secure Boot on the
+# initramfs and kernel command line are covered by Meldra's signature too.
+for image in meldra-uki.efi meldra-uki-recovery.efi; do
+    [ -f "/usr/lib/meldra/uki/$image" ] && cp "/usr/lib/meldra/uki/$image" "$efi/$image"
+done
 # The installed system's configuration (/etc/meldra/system.toml, from the choices above) and its boot menu
 # (\EFI\Meldra\grub.cfg): Mantle writes both, and `sudo mantle` changes them later.
 /usr/bin/mantle --root "$target" init --force >/dev/null || die "could not write the system configuration"

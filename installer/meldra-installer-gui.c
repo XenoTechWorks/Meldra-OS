@@ -166,6 +166,9 @@ static GtkWidget *list_row(const char *title, const char *detail, const char *va
     }
     GtkWidget *row = gtk_list_box_row_new();
     gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), box);
+    // GTK does not name a row after the labels in it: a screen reader would read every row as "row".
+    gtk_accessible_update_property(GTK_ACCESSIBLE(row), GTK_ACCESSIBLE_PROPERTY_LABEL, title,
+                                   GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, detail ? detail : "", -1);
     g_object_set_data_full(G_OBJECT(row), "value", g_strdup(value), g_free);
     g_object_set_data_full(G_OBJECT(row), "title", g_strdup(title), g_free);
     g_object_set_data_full(G_OBJECT(row), "search", g_utf8_casefold(title, -1), g_free);
@@ -856,8 +859,8 @@ static void to_summary(GtkButton *b, gpointer data) {
     }
     g_free(account);
     gtk_check_button_set_label(GTK_CHECK_BUTTON(app->ack),
-                               alongside(app) ? "I understand that everything on the chosen partition will be erased"
-                                              : "I understand that everything on this disk will be erased");
+                               alongside(app) ? "_I understand that everything on the chosen partition will be erased"
+                                              : "_I understand that everything on this disk will be erased");
     gtk_button_set_label(GTK_BUTTON(app->install_button), alongside(app) ? "Install" : "Erase disk and install");
     gtk_check_button_set_active(GTK_CHECK_BUTTON(app->ack), FALSE);
     g_free(where);
@@ -1159,6 +1162,8 @@ static void activate(GtkApplication *gtk_app, gpointer data) {
     GtkWidget *keyboard = page("Keyboard layout", "Used at the login screen, on the desktop and on text consoles.");
     app->layout_search = gtk_search_entry_new();
     g_object_set(app->layout_search, "placeholder-text", "Search layouts (for example: German, fr, Dvorak)", NULL);
+    gtk_accessible_update_property(GTK_ACCESSIBLE(app->layout_search), GTK_ACCESSIBLE_PROPERTY_LABEL,
+                                   "Search layouts", -1);
     app->layouts = gtk_list_box_new();
     gtk_list_box_set_sort_func(GTK_LIST_BOX(app->layouts), sort_by_title, NULL, NULL);
     gtk_list_box_set_filter_func(GTK_LIST_BOX(app->layouts), search_filter, app->layout_search, NULL);
@@ -1181,6 +1186,8 @@ static void activate(GtkApplication *gtk_app, gpointer data) {
     GtkWidget *timezone = page("Time zone", "Search for a city near you, or a country.");
     app->zone_search = gtk_search_entry_new();
     g_object_set(app->zone_search, "placeholder-text", "Search (for example: Berlin, Chicago, Japan)", NULL);
+    gtk_accessible_update_property(GTK_ACCESSIBLE(app->zone_search), GTK_ACCESSIBLE_PROPERTY_LABEL,
+                                   "Search time zones", -1);
     app->zones = gtk_list_box_new();
     gtk_list_box_set_sort_func(GTK_LIST_BOX(app->zones), sort_zones, NULL, NULL);
     gtk_list_box_set_filter_func(GTK_LIST_BOX(app->zones), search_filter, app->zone_search, NULL);
@@ -1281,7 +1288,12 @@ static void activate(GtkApplication *gtk_app, gpointer data) {
         gtk_widget_set_hexpand(fields[i], TRUE);
         gtk_grid_attach(GTK_GRID(grid), label, 0, i, 1, 1);
         gtk_grid_attach(GTK_GRID(grid), fields[i], 1, i, 1, 1);
+        // Screen readers (and the installer's AT-SPI smoke test) name each field by the label beside it.
+        if (labels[i][0])
+            gtk_accessible_update_relation(GTK_ACCESSIBLE(fields[i]), GTK_ACCESSIBLE_RELATION_LABELLED_BY, label,
+                                           NULL, -1);
     }
+    gtk_accessible_update_property(GTK_ACCESSIBLE(app->again), GTK_ACCESSIBLE_PROPERTY_LABEL, "Password again", -1);
     app->autologin = gtk_check_button_new_with_label("Log in automatically, without asking for the password");
     app->account_note = wrapped("", FALSE);
     gtk_widget_add_css_class(app->account_note, "note");
@@ -1301,6 +1313,7 @@ static void activate(GtkApplication *gtk_app, gpointer data) {
     gtk_widget_set_margin_top(app->summary, 6);
     gtk_widget_set_margin_bottom(app->summary, 6);
     app->ack = gtk_check_button_new_with_label("");
+    gtk_check_button_set_use_underline(GTK_CHECK_BUTTON(app->ack), TRUE);   // Alt+I ticks it from the keyboard
     app->install_button = button("Install", TRUE, G_CALLBACK(install), app);
     gtk_widget_remove_css_class(app->install_button, "suggested-action");
     gtk_widget_add_css_class(app->install_button, "destructive-action");

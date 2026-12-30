@@ -1,0 +1,26 @@
+# Kbuild recipe for meldra-installer, one of Meldra's own packages: built from this repository (installer/).
+# `kbuild build meldra-installer` turns it into meldra-installer-0.1.0.kiln.
+
+[package]
+name = "meldra-installer"
+version = "0.1.0"
+summary = "Meldra's installer: the meldra-install back end and the Install Meldra window"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS/tree/main/installer"
+
+[source]
+path = ["installer"]
+
+[build]
+system = "script"
+dependencies = ["busybox", "util-linux", "e2fsprogs", "dosfstools", "linux", "polkit", "glib", "gtk", "json-glib", "efibootmgr", "cryptsetup", "meldra-crypt-initramfs", "tzdata", "xkeyboard-config"]
+build-dependencies = []
+expect = ["usr/bin/meldra-installer-gui", "usr/sbin/meldra-install"]
+script = """
+$CC $CFLAGS -std=gnu11 -Wall -Wextra -Werror -o meldra-installer-gui "$SRC/installer/meldra-installer-gui.c" $(pkg-config --cflags --libs gtk4 json-glib-1.0)
+install -Dm755 meldra-installer-gui "$DESTDIR/usr/bin/meldra-installer-gui"
+install -Dm755 "$SRC/installer/meldra-install.sh" "$DESTDIR/usr/sbin/meldra-install"
+install -Dm644 "$SRC/installer/org.meldra.installer.policy" "$DESTDIR/usr/share/polkit-1/actions/org.meldra.installer.policy"
+install -Dm644 "$SRC/installer/org.meldra.Installer.desktop" "$DESTDIR/usr/share/applications/org.meldra.Installer.desktop"
+install -Dm644 "$SRC/installer/org.meldra.Installer.svg" "$DESTDIR/usr/share/icons/hicolor/scalable/apps/org.meldra.Installer.svg"
+"""

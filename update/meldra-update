@@ -1,17 +1,23 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -u
 # SPDX-License-Identifier: GPL-2.0-only
 """meldra-update: shortcuts for keeping Meldra up to date with Kiln, its package manager.
 
-    meldra-update check            kiln -Sy, then kiln -Qu (exit status 0: up to date, 10: updates available)
+    meldra-update check [--quiet]  kiln -Sy, then list what kiln -Syu would install (exit status 0: up to date,
+                                   10: updates available), and record it in /var/lib/meldra-update/available.json
     meldra-update apply [--yes]    kiln -Syu (--yes: kiln -Syu --noconfirm)
-    meldra-update status           the repository, and the last index applied and when
+    meldra-update status           the repository, the last check and the last index applied
 
-The repository, its signature checks and the upgrade itself are Kiln's: see kiln/sync.py.
+`check --automatic` is what the automatic check runs (cron, /etc/cron.d/meldra-update; it does nothing when
+update.conf says automatic-check = no, which is `updates.automatic-check` in Mantle),
+and available.json is what Software Updates (meldra-updater) shows and its notification counts. The repository,
+its signature checks and the upgrade itself are Kiln's: see kiln/sync.py.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -22,39 +28,134 @@ sys.path.insert(0, "/usr/lib/meldra")
 from kiln import pacman, sync  # noqa: E402
 
 UPDATES_AVAILABLE = 10
+AVAILABLE = Path("var/lib/meldra-update/available.json")
+
+
+def automatic_enabled(root: Path) -> bool:
+    """`automatic-check = no` in /etc/meldra/update.conf (Mantle's updates.automatic-check) stops the cron check."""
+    try:
+        text = (root / sync.CONFIG).read_text(encoding="utf-8")
+    except OSError:
+        return True
+    for line in text.splitlines():
+        key, _, value = line.partition("=")
+        if key.strip() == "automatic-check" and value.strip().lower() in ("no", "false", "off", "0"):
+            return False
+    return True
+
+
+def write_available(root: Path, record: dict) -> None:
+    """Replace available.json in one step (readable by everyone: it names packages and versions only)."""
+    path = root / AVAILABLE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    staged = path.with_suffix(".json.new")
+    staged.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    staged.chmod(0o644)
+    staged.replace(path)
+
+
+def pending(root: Path, index: dict) -> list[dict]:
+    """What `kiln -Syu` would install now: changed packages and the new dependencies they bring."""
+    have = sync.installed(root)
+    updates = []
+    for name in sync.resolve(index, have, [], upgrade=True):
+        entry = index["packages"][name]
+        updates.append({"name": name, "installed": have.get(name, {}).get("version"), "version": entry["version"],
+                        "size": entry["size"]})
+    return updates
+
+
+def check(root: Path, quiet: bool) -> int:
+    record = {"checked": int(time.time()), "updates": [], "error": None, "serial": None}
+    output = io.StringIO()
+    try:
+        # Kiln's progress lines are for terminals; a quiet (cron) check keeps them unless something fails.
+        with contextlib.redirect_stdout(output) if quiet else contextlib.nullcontext():
+            with sync.lock(root):
+                index = sync.refresh(root)
+        record["serial"] = index["serial"]
+        record["updates"] = pending(root, index)
+    except (sync.SyncError, OSError) as error:
+        record["error"] = str(error)
+        write_available(root, record)
+        if quiet:
+            sys.stdout.write(output.getvalue())
+        print(f"meldra-update: error: {error}", file=sys.stderr)
+        return 1
+    write_available(root, record)
+    if not quiet:
+        if record["updates"]:
+            for update in record["updates"]:
+                print(f"{update['name']} {update['installed'] or '(new)'} -> {update['version']}")
+        else:
+            print("Meldra is up to date.")
+    return UPDATES_AVAILABLE if record["updates"] else 0
+
+
+def apply(root: Path, yes: bool) -> int:
+    status = pacman.main(["-Syu"] + (["--noconfirm"] if yes else []) + ([] if root == Path("/") else
+                                                                       ["--root", str(root)]))
+    if status == 0:
+        # Up to date now: say so, so the updater and the notification stop counting what was just installed.
+        try:
+            index = sync.local_index(root)
+            write_available(root, {"checked": int(time.time()), "serial": index["serial"],
+                                   "updates": pending(root, index), "error": None})
+        except (sync.SyncError, OSError):
+            pass
+    return status
+
+
+def status(root: Path) -> int:
+    try:
+        print(f"repository: {sync.repository_url(root)}")
+    except sync.SyncError as error:
+        print(f"meldra-update: error: {error}", file=sys.stderr)
+        return 1
+    try:
+        available = json.loads((root / AVAILABLE).read_text(encoding="utf-8"))
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(available["checked"]))
+        if available.get("error"):
+            print(f"last check: {when}, failed: {available['error']}")
+        else:
+            print(f"last check: {when}, {len(available['updates'])} update(s) available")
+    except (OSError, ValueError, KeyError):
+        print("last check: none yet")
+    try:
+        last = json.loads((root / sync.OLD_STATE).read_text(encoding="utf-8"))
+        print(f"last update: index {last['serial']}, "
+              f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(last['applied']))}")
+    except (OSError, ValueError, KeyError):
+        print("last update: none yet")
+    return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="meldra-update", description="Update Meldra (shortcuts for kiln -Syu).")
+    parser.add_argument("--root", type=Path, default=Path("/"), help=argparse.SUPPRESS)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("check", help="list available updates (kiln -Sy, kiln -Qu)")
+    check_parser = commands.add_parser("check", help="list available updates (kiln -Sy, then what -Syu installs)")
+    check_parser.add_argument("--quiet", action="store_true", help="print nothing unless the check fails")
+    check_parser.add_argument("--automatic", action="store_true",
+                              help="the scheduled check: do nothing when automatic-check = no in update.conf")
     apply_parser = commands.add_parser("apply", help="download and install updates (kiln -Syu)")
     apply_parser.add_argument("--yes", action="store_true", help="do not ask before installing")
-    commands.add_parser("status", help="show the repository and the last update")
+    commands.add_parser("status", help="show the repository, the last check and the last update")
     args = parser.parse_args()
-    root = Path("/")
     if args.command == "status":
-        try:
-            print(f"repository: {sync.repository_url(root)}")
-        except sync.SyncError as error:
-            print(f"meldra-update: error: {error}", file=sys.stderr)
-            return 1
-        try:
-            last = json.loads((root / sync.OLD_STATE).read_text(encoding="utf-8"))
-            print(f"last update: index {last['serial']}, "
-                  f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(last['applied']))}")
-        except (OSError, ValueError, KeyError):
-            print("last update: none yet")
-        return 0
-    if os.geteuid() != 0:
+        return status(args.root)
+    if os.geteuid() != 0 and args.root == Path("/"):
         print(f"meldra-update: error: run as root (for example: sudo meldra-update {args.command})", file=sys.stderr)
         return 1
-    if args.command == "check":
-        status = pacman.main(["-Sy"])
-        if status:
-            return status
-        return UPDATES_AVAILABLE if pacman.main(["-Qu"]) == 0 else 0
-    return pacman.main(["-Syu"] + (["--noconfirm"] if args.yes else []))
+    try:
+        if args.command == "check":
+            if args.automatic and not automatic_enabled(args.root):
+                return 0
+            return check(args.root, args.quiet)
+        return apply(args.root, args.yes)
+    except sync.SyncError as error:
+        print(f"meldra-update: error: {error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

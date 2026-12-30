@@ -1,0 +1,8 @@
+# Meldra's automatic check for updates: 10 minutes after starting, then every 6 hours. It only looks: Software
+# Updates (meldra-updater) says when there are updates, and nothing is installed without asking. Turn it off with
+# `updates.automatic-check = false` in /etc/meldra/system.toml (`sudo mantle apply`).
+SHELL=/bin/sh
+PATH=/usr/bin:/usr/sbin:/bin
+MAILTO=""
+@reboot root sleep 600 && /usr/bin/meldra-update check --automatic --quiet
+17 */6 * * * root /usr/bin/meldra-update check --automatic --quiet

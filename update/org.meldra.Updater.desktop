@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Software Updates
+Comment=Check for and install updates to Meldra
+Keywords=update;upgrade;kiln;packages;
+Exec=meldra-updater
+Icon=org.meldra.Updater
+Terminal=false
+Categories=System;Settings;PackageManager;
+StartupNotify=true

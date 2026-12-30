@@ -1,0 +1,27 @@
+# Kbuild recipe for meldra-desktop-apps, one of Meldra's own packages: built from this repository (desktop/).
+# `kbuild build meldra-desktop-apps` turns it into meldra-desktop-apps-0.1.0.kiln.
+
+[package]
+name = "meldra-desktop-apps"
+version = "0.1.0"
+summary = "Meldra's compact GTK file manager, text editor and settings"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+
+[source]
+path = ["desktop"]
+
+[build]
+system = "script"
+dependencies = ["glib", "gtk"]
+build-dependencies = []
+expect = ["usr/bin/meldra-desktop-app"]
+script = """
+$CC $CFLAGS -std=gnu11 -Wall -Wextra -Werror -Wno-deprecated-declarations -o meldra-desktop-app "$SRC/desktop/meldra-apps.c" $(pkg-config --cflags --libs gtk4)
+install -Dm755 meldra-desktop-app "$DESTDIR/usr/bin/meldra-desktop-app"
+for name in files text-editor settings; do
+    ln -s meldra-desktop-app "$DESTDIR/usr/bin/meldra-$name"
+done
+install -dm755 "$DESTDIR/usr/share/applications"
+install -m644 "$SRC"/desktop/applications/*.desktop "$DESTDIR/usr/share/applications/"
+"""

@@ -60,7 +60,7 @@ def build_typescript(lock: dict) -> None:
     print(f"built typescript {lock['version']} into {prefix.resolve()}")
 
 
-PYTHON_MODULES = ("pyparsing",)   # pure-Python wheels build scripts import; Kbuild puts the folder on PYTHONPATH
+PYTHON_MODULES = ("pyparsing", "pyelftools")   # pure-Python wheels build scripts import; Kbuild puts the folder on PYTHONPATH
 
 
 def install_python_module(name: str, lock: dict) -> None:
@@ -120,7 +120,8 @@ def main(argv: list[str]) -> int:
     if not argv and not (HOST_TOOLS / "typescript/bin/tsc").exists():
         names.append("typescript")
     if not argv:
-        names += [name for name in PYTHON_MODULES if not (HOST_TOOLS / "python-modules" / name).exists()]
+        names += [name for name in PYTHON_MODULES
+                  if not (HOST_TOOLS / "python-modules" / {"pyelftools": "elftools"}.get(name, name)).exists()]
         if not (HOST_TOOLS / "perl-modules").exists():
             names += list(PERL_MODULES)
     for name in names:

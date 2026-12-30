@@ -1,0 +1,31 @@
+# Kbuild recipe for meldra-session, one of Meldra's own packages: built from this repository (init/).
+# `kbuild build meldra-session` turns it into meldra-session-0.1.0.kiln.
+
+[package]
+name = "meldra-session"
+version = "0.1.0"
+summary = "Meldra's login session starter and each desktop's session scripts"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+
+[source]
+path = ["init"]
+
+[build]
+system = "script"
+dependencies = ["linux-pam", "libxcrypt", "elogind"]
+build-dependencies = []
+expect = ["usr/bin/meldra-session", "usr/libexec/meldra/start-gnome", "usr/libexec/meldra/session-common"]
+script = """
+$CC $CFLAGS -std=gnu11 -Wall -Wextra -Werror -pedantic -o meldra-session "$SRC/init/meldra-session.c" -lpam
+install -Dm755 meldra-session "$DESTDIR/usr/bin/meldra-session"
+install -Dm644 "$SRC/init/pam.d/meldra-session" "$DESTDIR/etc/pam.d/meldra-session"
+# One starter pair per desktop (each ISO's greetd configuration names its own).
+for script in start-gnome gnome-session-inner start-budgie budgie-session-inner start-cosmic cosmic-session-inner \
+        session-common; do
+    install -Dm755 "$SRC/init/$script.sh" "$DESTDIR/usr/libexec/meldra/$script"
+done
+for script in network-up udhcpc-script; do
+    install -Dm755 "$SRC/init/network/$script.sh" "$DESTDIR/usr/libexec/meldra/$script"
+done
+"""

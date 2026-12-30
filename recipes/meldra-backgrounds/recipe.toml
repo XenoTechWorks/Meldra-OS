@@ -1,0 +1,30 @@
+# Kbuild recipe for meldra-backgrounds, one of Meldra's own packages: built from this repository (no files).
+# `kbuild build meldra-backgrounds` turns it into meldra-backgrounds-0.1.0.kiln.
+
+[package]
+name = "meldra-backgrounds"
+version = "0.1.0"
+summary = "Meldra's default background: GNOME's Adwaita wallpaper, as a GSettings override"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+
+[source]
+
+[build]
+system = "script"
+dependencies = ["gnome-backgrounds"]
+build-dependencies = []
+expect = ["usr/share/glib-2.0/schemas/50_meldra-backgrounds.gschema.override"]
+script = """
+# GNOME's own Adwaita wallpaper (light and dark variants, from gnome-backgrounds); Meldra ships no artwork here.
+install -dm755 "$DESTDIR/usr/share/glib-2.0/schemas"
+cat > "$DESTDIR/usr/share/glib-2.0/schemas/50_meldra-backgrounds.gschema.override" <<'OVERRIDE'
+[org.gnome.desktop.background]
+picture-uri='file:///usr/share/backgrounds/gnome/adwaita-l.jxl'
+picture-uri-dark='file:///usr/share/backgrounds/gnome/adwaita-d.jxl'
+picture-options='zoom'
+
+[org.gnome.desktop.screensaver]
+picture-uri='file:///usr/share/backgrounds/gnome/adwaita-d.jxl'
+OVERRIDE
+"""

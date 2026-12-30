@@ -105,10 +105,19 @@ def quote(text: str) -> str:
     return "'" + text.replace("'", "'\\''") + "'"
 
 
-def menu(configuration: Configuration, others: list[tuple[str, str]]) -> str:
-    """\\EFI\\Meldra\\grub.cfg for these settings."""
+def menu(configuration: Configuration, others: list[tuple[str, str]], uki: bool = False) -> str:
+    """\\EFI\\Meldra\\grub.cfg for these settings. uki: the EFI system partition holds Meldra's signed unified
+    kernel images (meldra-uki), which GRUB chainloads; with Secure Boot on they use the command line signed into
+    them, and the options given here apply only with Secure Boot off."""
     options = " ".join([BASE_OPTIONS, *configuration["boot.kernel-options"]])
     recovery_options = " ".join([BASE_OPTIONS, "meldra.recovery"])
+    previous = "/EFI/Meldra/meldra-uki.efi.old" if uki else "/EFI/Meldra/vmlinuz.old"
+
+    def start(image: str, kernel: str, arguments: str, indent: str = "    ") -> list[str]:
+        if uki:
+            return [f"{indent}chainloader /EFI/Meldra/{image} {arguments}"]
+        return [f"{indent}linux /EFI/Meldra/{kernel} {arguments}",
+                f"{indent}initrd /EFI/Meldra/ucode.img /EFI/Meldra/initrd.img"]
     timeout = configuration["boot.timeout"]
     lines = [
         "# Written by Mantle from /etc/meldra/system.toml ([boot]). Change that file, then run",
@@ -125,7 +134,7 @@ def menu(configuration: Configuration, others: list[tuple[str, str]]) -> str:
             "# there, start the previous kernel, and keep it the default until a new kernel is installed.",
             "if [ -f ${prefix}/grubenv ]; then",
             "    load_env meldra_tries meldra_prefer",
-            "    if [ \"${meldra_tries}\" = \"xxx\" -a -f /EFI/Meldra/vmlinuz.old ]; then",
+            f"    if [ \"${{meldra_tries}}\" = \"xxx\" -a -f {previous} ]; then",
             "        set meldra_prefer=previous",
             "        set meldra_tries=",
             "    elif [ \"${meldra_tries}\" = \"xx\" ]; then",
@@ -136,7 +145,7 @@ def menu(configuration: Configuration, others: list[tuple[str, str]]) -> str:
             "        set meldra_tries=x",
             "    fi",
             "    save_env meldra_tries meldra_prefer",
-            "    if [ \"${meldra_prefer}\" = \"previous\" -a -f /EFI/Meldra/vmlinuz.old ]; then",
+            f"    if [ \"${{meldra_prefer}}\" = \"previous\" -a -f {previous} ]; then",
             "        set default=meldra-previous",
             "    fi",
             "fi",
@@ -144,24 +153,21 @@ def menu(configuration: Configuration, others: list[tuple[str, str]]) -> str:
     lines += [
         "",
         "menuentry 'Meldra OS' --id meldra {",
-        f"    linux /EFI/Meldra/vmlinuz {options}",
-        "    initrd /EFI/Meldra/ucode.img /EFI/Meldra/initrd.img",
+        *start("meldra-uki.efi", "vmlinuz", options),
         "}",
     ]
     if configuration["boot.previous-kernel"] or configuration["boot.fallback"]:
         lines += [
-            "if [ -f /EFI/Meldra/vmlinuz.old ]; then",
+            f"if [ -f {previous} ]; then",
             "    menuentry 'Meldra OS (previous kernel)' --id meldra-previous {",
-            f"        linux /EFI/Meldra/vmlinuz.old {options}",
-            "        initrd /EFI/Meldra/ucode.img /EFI/Meldra/initrd.img",
+            *start("meldra-uki.efi.old", "vmlinuz.old", options, "        "),
             "    }",
             "fi",
         ]
     if configuration["boot.recovery"]:
         lines += [
             "menuentry 'Meldra OS (recovery mode)' --id meldra-recovery {",
-            f"    linux /EFI/Meldra/vmlinuz {recovery_options}",
-            "    initrd /EFI/Meldra/ucode.img /EFI/Meldra/initrd.img",
+            *start("meldra-uki-recovery.efi", "vmlinuz", recovery_options),
             "}",
         ]
     if configuration["boot.other-systems"]:
@@ -237,7 +243,7 @@ def boot_changes(root: Path, configuration: Configuration, esp: Path | None) -> 
         if not (meldra / "grubx64.efi").is_file():
             raise BootError("this system boots without GRUB (installed before Meldra's Secure Boot chain); "
                             "its boot menu cannot be managed yet")
-        wanted = menu(configuration, other_systems(mountpoint))
+        wanted = menu(configuration, other_systems(mountpoint), uki=(meldra / "meldra-uki.efi").is_file())
         current = read(meldra / "grub.cfg") + "\n"
         fallback_copy = boot_settings(root).get("fallback_loader") == "yes" and (mountpoint / "EFI/BOOT").is_dir()
         if current != wanted or (fallback_copy and read(mountpoint / "EFI/BOOT/grub.cfg") + "\n" != wanted):

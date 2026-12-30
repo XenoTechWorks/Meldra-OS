@@ -1,0 +1,29 @@
+# Kbuild recipe for meldra-crypt-initramfs, one of Meldra's own packages: built from this repository (init/, tools/).
+# `kbuild build meldra-crypt-initramfs` turns it into meldra-crypt-initramfs-0.1.0.kiln.
+
+[package]
+name = "meldra-crypt-initramfs"
+version = "0.1.0"
+summary = "Meldra's early userspace: finds the root partition and unlocks it if it is encrypted"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+
+[source]
+path = ["init", "tools"]
+
+[build]
+system = "script"
+dependencies = ["busybox", "cryptsetup"]
+build-dependencies = []
+expect = ["usr/lib/meldra/crypt-root-initramfs.img"]
+script = """
+# The initramfs is the build sysroot (busybox, cryptsetup and their libraries) without headers, data or static
+# libraries, with init/crypt-root-init.sh as its /init.
+cp -a "$SYSROOT" initroot
+rm -rf initroot/usr/include initroot/usr/share initroot/usr/lib/pkgconfig initroot/usr/lib64/gconv
+find initroot -name '*.a' -delete
+mkdir -p initroot/dev initroot/proc initroot/sys initroot/run/cryptsetup initroot/newroot
+install -m755 "$SRC/init/crypt-root-init.sh" initroot/init
+install -dm755 "$DESTDIR/usr/lib/meldra"
+python3 "$SRC/tools/pack_rootfs.py" --root initroot --output "$DESTDIR/usr/lib/meldra/crypt-root-initramfs.img"
+"""

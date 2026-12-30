@@ -1,0 +1,35 @@
+# Kbuild recipe for steam-devices: Valve's udev rules that let the person at the computer use Steam controllers,
+# other game controllers Steam supports, and VR headsets (from Flathub's Steam too, which cannot ship udev rules).
+# Upstream has no releases; the version is the date of the pinned commit.
+
+[package]
+name = "steam-devices"
+version = "20260625"
+summary = "udev rules for Steam controllers, supported game controllers and VR headsets"
+license = "MIT"
+homepage = "https://github.com/ValveSoftware/steam-devices"
+
+[source]
+# Commit 22ec85e5ff5ea2e15c56d71a41bcbef46356cd60 (2026-06-25); the checksum of this download of it.
+url = "https://github.com/ValveSoftware/steam-devices/archive/22ec85e5ff5ea2e15c56d71a41bcbef46356cd60.tar.gz"
+sha256 = "ca8d13d1ad744c495a10be95ab75deff27045208c5e22d799642863c1a65d0a1"
+
+[build]
+system = "script"
+options = []
+install-arguments = []
+# The rules tag devices "uaccess": elogind (built with ACL support) gives the active session access to them.
+dependencies = ["eudev", "elogind"]
+build-dependencies = []
+environment = {}
+expect = ["usr/lib/udev/rules.d/60-steam-input.rules", "usr/lib/udev/rules.d/60-steam-vr.rules",
+          "usr/lib/modules-load.d/steam-uinput.conf"]
+post-install = ""
+script = """
+install -Dm644 "$SRC/60-steam-input.rules" "$DESTDIR/usr/lib/udev/rules.d/60-steam-input.rules"
+install -Dm644 "$SRC/60-steam-vr.rules" "$DESTDIR/usr/lib/udev/rules.d/60-steam-vr.rules"
+install -Dm644 "$SRC/LICENSE" "$DESTDIR/usr/share/licenses/steam-devices/LICENSE"
+# Steam Input makes virtual controllers through /dev/uinput: load the module at boot (12-modules-load).
+install -dm755 "$DESTDIR/usr/lib/modules-load.d"
+echo uinput > "$DESTDIR/usr/lib/modules-load.d/steam-uinput.conf"
+"""

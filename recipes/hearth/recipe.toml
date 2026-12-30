@@ -1,0 +1,24 @@
+# Kbuild recipe for hearth, one of Meldra's own packages: built from this repository (init/).
+# `kbuild build hearth` turns it into hearth-0.1.0.kiln.
+
+[package]
+name = "hearth"
+version = "0.1.0"
+summary = "Meldra's service supervisor and PID 1"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS/tree/main/init"
+
+[source]
+path = ["init"]
+
+[build]
+system = "script"
+dependencies = ["busybox"]
+build-dependencies = []
+expect = ["sbin/hearth", "etc/meldra/services/10-udev.service"]
+script = """
+$CC $CFLAGS -std=c11 -Wall -Wextra -Werror -pedantic -o hearth "$SRC/init/hearth.c"
+install -Dm755 hearth "$DESTDIR/sbin/hearth"
+install -dm755 "$DESTDIR/etc/meldra/services"
+install -m644 "$SRC"/init/services/*.service "$DESTDIR/etc/meldra/services/"
+"""

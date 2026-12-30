@@ -1229,6 +1229,12 @@ license = "GPL-2.0-only"
 homepage = "https://github.com/XenoTechWorks/Meldra-OS"
 meldra = true
 
+[meldra-uki]
+summary = "Meldra OS signed unified kernel images (systemd-stub with the kernel, microcode and initramfs)"
+license = "GPL-2.0-only AND LGPL-2.1-or-later"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+meldra = true
+
 [meldra-crypt-initramfs]
 summary = "Meldra OS initramfs that unlocks encrypted root file systems"
 license = "GPL-2.0-only"

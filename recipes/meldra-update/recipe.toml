@@ -1,0 +1,35 @@
+# Kbuild recipe for meldra-update, one of Meldra's own packages: built from this repository (update/, keys/).
+# `kbuild build meldra-update` turns it into meldra-update-0.1.0.kiln.
+
+[package]
+name = "meldra-update"
+version = "0.1.0"
+summary = "Meldra's signed updates: meldra-update, Software Updates and the automatic check"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS/tree/main/update"
+
+[source]
+path = ["update", "keys"]
+
+[build]
+system = "script"
+dependencies = ["python", "kiln", "openssl", "ca-certificates", "glib", "gtk", "json-glib", "polkit", "cronie"]
+build-dependencies = []
+expect = ["usr/bin/meldra-update", "usr/bin/meldra-updater", "etc/cron.d/meldra-update"]
+script = """
+$CC $CFLAGS -std=gnu11 -Wall -Wextra -Werror -o meldra-updater "$SRC/update/meldra-updater.c" $(pkg-config --cflags --libs gtk4 json-glib-1.0)
+install -Dm755 meldra-updater "$DESTDIR/usr/bin/meldra-updater"
+install -Dm755 "$SRC/update/meldra-update" "$DESTDIR/usr/bin/meldra-update"
+install -Dm755 "$SRC/update/update-notifier.sh" "$DESTDIR/usr/libexec/meldra/update-notifier"
+# The public half of Meldra's update signing key, and where the signed repository is.
+install -Dm644 "$SRC/keys/meldra-update.pub" "$DESTDIR/usr/share/meldra/update-key.pub"
+install -dm755 "$DESTDIR/etc/meldra"
+cat > "$DESTDIR/etc/meldra/update.conf" <<'CONF'
+# Where meldra-update finds Meldra's signed package repository (index.json, index.json.sig, packages).
+url = https://github.com/XenoTechWorks/Meldra-OS/releases/download/updates/
+CONF
+install -Dm644 "$SRC/update/org.meldra.update.policy" "$DESTDIR/usr/share/polkit-1/actions/org.meldra.update.policy"
+install -Dm644 "$SRC/update/org.meldra.Updater.desktop" "$DESTDIR/usr/share/applications/org.meldra.Updater.desktop"
+install -Dm644 "$SRC/update/org.meldra.Updater.svg" "$DESTDIR/usr/share/icons/hicolor/scalable/apps/org.meldra.Updater.svg"
+install -Dm644 "$SRC/update/cron.d-meldra-update" "$DESTDIR/etc/cron.d/meldra-update"
+"""

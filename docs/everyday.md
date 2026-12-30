@@ -29,8 +29,34 @@ Meldra's own packages still come from Kiln (`sudo kiln -S name`).
 
 GStreamer plays what people expect: H.264, H.265/HEVC, VP8, VP9, AV1, MPEG-2, AAC, MP3, FLAC, Opus, Vorbis and
 more, through GStreamer's good, bad and ugly plugin sets and gst-libav on FFmpeg. `ffmpeg` and `ffprobe` are
-installed too. Decoding runs on the processor for now: Mesa is built without its VA-API drivers, so hardware
-video decoding is still to come.
+installed too.
+
+Video is decoded on the graphics card where it can be, through VA-API: Mesa's drivers for AMD (radeonsi) and
+NVIDIA (nouveau), and Intel's media driver (iHD, Broadwell and newer; i965 for older Intel graphics). GStreamer's
+`va` elements, FFmpeg (`-hwaccel vaapi`) and Firefox use it; `vainfo` lists what the card can decode and
+encode. Vulkan Video is on for RADV, ANV and NVK too.
+
+## Updates
+
+**Software Updates** shows what is new in Meldra's signed repository and installs it (it asks for your password).
+Meldra looks by itself 10 minutes after starting and then every 6 hours, and a notification says when there are
+updates; nothing is installed without asking. To stop the automatic check, set `automatic-check = false` under
+`[updates]` in `/etc/meldra/system.toml` and run `sudo mantle apply`. From a terminal: `meldra-update status`,
+`sudo meldra-update check`, `sudo meldra-update apply` (the same as `sudo kiln -Syu`).
+
+## Games: Steam and Wine
+
+Steam and Wine are 32-bit programs underneath (Steam's client, and Windows programs from before 64-bit), and Meldra
+has no 32-bit libraries of its own. Install them from Flathub, which brings every 32-bit library they need, Mesa's
+32-bit drivers included:
+
+```sh
+flatpak install flathub com.valvesoftware.Steam    # Steam (Proton runs Windows games inside it)
+flatpak install flathub com.usebottles.bottles     # Bottles: Wine for other Windows programs
+```
+
+Steam controllers, other controllers Steam supports and VR headsets work through Valve's udev rules
+(`steam-devices`), which give the person at the computer access to them.
 
 ## Files: phones, cameras and network shares
 

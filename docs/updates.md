@@ -26,9 +26,25 @@ Kiln records why each package is installed (you asked for it, or something neede
 `-Qdt` go by. It refuses to remove packages the system cannot start without (`ESSENTIAL` in `kiln/sync.py`), and
 anything another installed package still needs.
 
-`meldra-update` remains as a shortcut: `meldra-update check` runs `kiln -Sy` and `kiln -Qu` (exit status 10 when
-updates are waiting), `sudo meldra-update apply` runs `kiln -Syu`, and `meldra-update status` shows the
-repository and the last upgrade.
+## Software Updates and the automatic check
+
+**Software Updates** (`meldra-updater`, `update/meldra-updater.c`) lists what `kiln -Syu` would install, with
+versions and download size, and installs it with one button. It runs `meldra-update` through polkit
+(`org.meldra.update`: an administrator's password, remembered for a few minutes), so only that program runs as
+root. Kiln's progress lines drive its progress bar, and the full output is under Details. When an update
+changes the kernel, the boot chain, glibc, Mesa, D-Bus or Hearth, it offers to restart.
+
+cron checks by itself (`/etc/cron.d/meldra-update`): 10 minutes after starting, then every 6 hours. It runs
+`meldra-update check --automatic --quiet`, which refreshes the signed index and records what is waiting in
+`/var/lib/meldra-update/available.json`. Nothing is installed without asking. Each desktop's session starts
+Software Updates in the background (`update/update-notifier.sh`, once the compositor is up, and not on the
+live system); it watches that file and shows a notification once for each new set of updates. Its View Updates
+button opens the window. `automatic-check = false` under `[updates]` in `/etc/meldra/system.toml` turns the
+check off (Mantle writes `automatic-check = no` into `/etc/meldra/update.conf`).
+
+From a terminal, `meldra-update` does the same: `sudo meldra-update check` lists the updates (exit status 10 when
+there are some), `sudo meldra-update apply` runs `kiln -Syu`, and `meldra-update status` shows the repository, the
+last check and the last upgrade.
 
 The repository address is `url` in `/etc/meldra/update.conf`. On the live system Kiln works too, with a warning:
 what it installs lasts until shutdown and uses memory.

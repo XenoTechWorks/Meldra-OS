@@ -85,4 +85,7 @@ ln -sf libstdc++.so.6 usr/lib/libstdc++.so
 rm -rf usr/share/info usr/share/man/man7 usr/share/gcc-15.2.0 usr/lib/libcc1.so*
 ln -sf gcc usr/bin/cc
 ln -sf g++ usr/bin/c++
+# ar, nm and ranlib load link-time-optimisation support from here; without it they cannot read -flto objects.
+install -d usr/lib/bfd-plugins
+ln -sf "../gcc/x86_64-unknown-linux-gnu/$(ls usr/lib/gcc/x86_64-unknown-linux-gnu)/liblto_plugin.so" usr/lib/bfd-plugins/
 """

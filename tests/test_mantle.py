@@ -90,6 +90,25 @@ class MantleTest(unittest.TestCase):
         mantle(*self.base, "set", "services.bluetooth", "true")
         mantle(*self.base, "apply", "--yes")
         self.assertTrue((self.root / "etc/meldra/services/50-bluetooth.service").exists())
+        mantle(*self.base, "set", "updates.automatic-check", "false")
+        mantle(*self.base, "apply", "--yes")
+        text = (self.root / "etc/meldra/update.conf").read_text()
+        self.assertIn("automatic-check = no", text)
+        self.assertIn("url = https://mirror.example/meldra/", text)
+        self.assertFalse(system.automatic_check(text))
+        mantle(*self.base, "set", "updates.automatic-check", "true")
+        mantle(*self.base, "apply", "--yes")
+        self.assertTrue(system.automatic_check((self.root / "etc/meldra/update.conf").read_text()))
+
+    def test_menu_chainloads_signed_kernel_images(self) -> None:
+        from mantle import boot, model
+        configuration = {setting.name: setting.default for setting in model.SETTINGS}
+        text = boot.menu(configuration, [], uki=True)
+        self.assertIn("chainloader /EFI/Meldra/meldra-uki.efi ", text)
+        self.assertIn("chainloader /EFI/Meldra/meldra-uki-recovery.efi ", text)
+        self.assertIn("-f /EFI/Meldra/meldra-uki.efi.old", text)
+        self.assertNotIn("linux /EFI/Meldra/vmlinuz", text)
+        self.assertIn("linux /EFI/Meldra/vmlinuz ", boot.menu(configuration, []))
 
     def test_unknown_time_zone_changes_nothing(self) -> None:
         mantle(*self.base, "set", "system.timezone", "Mars/Olympus")

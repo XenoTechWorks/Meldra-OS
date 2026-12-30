@@ -114,6 +114,9 @@ SETTINGS: tuple[Setting, ...] = (
             "Address of Meldra's signed package repository. Kiln refuses anything not signed with Meldra's key, "
             "wherever it comes from.", pattern=re.compile(r"^(https://|http://|file:///)\S+$"),
             example='"https://mirror.example/meldra/"'),
+    Setting("updates", "automatic-check", bool, True,
+            "Look for updates by itself (10 minutes after starting, then every 6 hours) and say when there are some. "
+            "Nothing is installed without asking."),
 )
 
 BY_NAME = {setting.name: setting for setting in SETTINGS}

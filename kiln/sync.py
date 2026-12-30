@@ -43,7 +43,7 @@ OLD_STATE = Path("var/lib/meldra-update/state.json")
 LOCK = Path("run/kiln.lock")
 BOOT_CONFIG = Path("etc/meldra/boot.conf")
 # Packages that change what the computer boots.
-BOOT_PACKAGES = frozenset({"linux", "meldra-crypt-initramfs", "meldra-boot", "microcode"})
+BOOT_PACKAGES = frozenset({"linux", "meldra-crypt-initramfs", "meldra-boot", "microcode", "meldra-uki"})
 # Removing any of these leaves a system that cannot start, log in or repair itself.
 ESSENTIAL = frozenset({
     "bash", "busybox", "coreutils", "dbus", "elogind", "eudev", "glibc", "greetd", "hearth", "kiln", "linux",
@@ -415,6 +415,8 @@ def after_transaction(root: Path, boot_changed: bool) -> None:
         # A new kernel deserves a try even if the last one fell back to the previous kernel (mantle/boot.py).
         if Path("/usr/bin/mantle").is_file():
             subprocess.run(["/usr/bin/mantle", "boot-reset"], check=False)
+            # The menu chainloads the signed unified kernel images once they are there (mantle/boot.py).
+            subprocess.run(["/usr/bin/mantle", "apply", "--only", "boot", "--yes"], check=False)
         tui.warning("a new kernel is in place: restart to use it")
 
 
@@ -462,6 +464,15 @@ def copy_boot_files(esp: Path, fallback_loader: bool) -> None:
                          (Path("/boot/ucode.img"), "ucode.img")):
         if source.is_file():
             replace_file(source, meldra / name)
+    # Signed unified kernel images (meldra-uki): the one that started this system becomes the previous one too.
+    images = Path("/usr/lib/meldra/uki")
+    if (images / "meldra-uki.efi").is_file():
+        current_image = meldra / "meldra-uki.efi"
+        if current_image.is_file() and current_image.read_bytes() != (images / "meldra-uki.efi").read_bytes():
+            replace_file(current_image, meldra / "meldra-uki.efi.old")
+        for name in ("meldra-uki.efi", "meldra-uki-recovery.efi"):
+            if (images / name).is_file():
+                replace_file(images / name, meldra / name)
     boot = Path("/usr/lib/meldra/boot")
     for source, name in (("BOOTX64.EFI", "shimx64.efi"), ("mmx64.efi", "mmx64.efi"), ("grubx64.efi", "grubx64.efi")):
         if (boot / source).is_file():

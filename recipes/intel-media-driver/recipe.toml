@@ -1,0 +1,35 @@
+# Kbuild recipe for intel-media-driver, imported from Arch Linux's intel-media-driver 26.3.5-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/intel-media-driver). `kbuild build intel-media-driver` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "intel-media-driver"
+version = "26.3.5"
+summary = "Intel Media Driver for VAAPI \u2014 Broadwell+ iGPUs"
+license = "BSD-3-Clause AND MIT"
+homepage = "https://github.com/intel/media-driver/"
+
+[source]
+url = "https://github.com/intel/media-driver/archive/intel-media-{version}/intel-media-driver-{version}.tar.gz"
+sha256 = "76f41c06cefc91d57e0b7d366b7a91b8420ec77939326491795f9fb26afca7e7"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "cmake"
+
+# Options from Arch's PKGBUILD: check they suit Meldra (a feature whose library Meldra lacks
+# needs disabling).
+options = ["-DINSTALL_DRIVER_SYSCONF:BOOL=OFF", "-DMEDIA_BUILD_FATAL_WARNINGS:BOOL=OFF", "-Wno-author"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "gcc-runtime", "libva", "intel-gmmlib"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/lib/dri/iHD_drv_video.so"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

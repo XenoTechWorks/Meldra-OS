@@ -150,7 +150,8 @@ def previous_kernel() -> None:
     code = (
         "import sys; sys.path.insert(0, '/usr/lib/meldra'); from pathlib import Path; from mantle import boot\n"
         "with boot.mounted_esp(Path('/'), None) as esp:\n"
-        "    if not (esp / 'EFI/Meldra/vmlinuz.old').is_file(): raise SystemExit('there is no previous kernel')\n"
+        "    if not any((esp / 'EFI/Meldra' / name).is_file() for name in ('meldra-uki.efi.old', 'vmlinuz.old')):\n"
+        "        raise SystemExit('there is no previous kernel')\n"
         "    path = esp / 'EFI/Meldra/grubenv'; values = boot.read_grubenv(path)\n"
         "    values.update(meldra_prefer='previous', meldra_tries=''); boot.write_grubenv(path, values)\n"
         "    print('done: restart to use it')\n")

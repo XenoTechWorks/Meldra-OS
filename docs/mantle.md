@@ -33,6 +33,7 @@ reported and nothing is changed.
 | `[boot]` | `timeout`, `show-menu`, `kernel-options`, `previous-kernel`, `recovery`, `fallback`, `other-systems`, `firmware-settings` | `\EFI\Meldra\grub.cfg` on the EFI system partition (and the removable-media copy) |
 | `[services]` | `networkmanager`, `bluetooth`, `time-sync`, `firewall`, `local-discovery`, `printing`, `cron`, `ssh-server` (off by default) | Hearth's `/etc/meldra/services` (a service turned off waits in `services.off`); turning `ssh-server` off also closes port 22 |
 | `[updates]` | `repository` | `/etc/meldra/update.conf`, which Kiln reads |
+| `[updates]` | `automatic-check` | `automatic-check` in `/etc/meldra/update.conf`: the cron check for updates (`docs/updates.md`) |
 
 The settings, their types, defaults and explanations are one table in `mantle/model.py`; the file, the checks and
 the editor all come from it.

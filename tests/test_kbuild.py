@@ -58,6 +58,18 @@ class RecipeTests(unittest.TestCase):
             self.assertEqual(recipe.url, "https://example.org/demo-1.2.3.tar.xz")
             self.assertIn("{version}", path.read_text())   # the template keeps the url version-independent
 
+    def test_source_path_names_folders_of_the_repository(self):
+        # recipes/<name>/recipe.toml inside a tree: source.path names folders of that tree.
+        tree = self.directory / "tree"
+        (tree / "update").mkdir(parents=True)
+        body = ('[package]\nname = "own"\nversion = "0.1.0"\n[source]\npath = {path}\n'
+                '[build]\nsystem = "script"\nscript = "true"\n')
+        recipe = load(write_recipe(tree / "recipes", "own", body.format(path='"update"')))
+        self.assertEqual(recipe.paths, ["update"])
+        for bad in ('"../etc"', '"missing"', '"/etc"', '["update", 3]'):
+            with self.assertRaises(RecipeError, msg=bad):
+                load(write_recipe(tree / "recipes", "own", body.format(path=bad)))
+
     def test_every_problem_is_reported(self):
         path = write_recipe(self.directory, "bad", '[package]\nname = "Bad Name"\nversion = "x"\n'
                             '[source]\nurl = "http://insecure/a.tar.gz"\nsha256 = "abc"\n'

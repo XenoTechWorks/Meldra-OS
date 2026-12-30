@@ -4,7 +4,8 @@ Meldra starts with Secure Boot on. PCs trust Microsoft's keys, not Meldra's, so 
 independent distributions do:
 
 ```text
-firmware ──(trusts Microsoft)──▶ shim ──(trusts keys you enroll)──▶ Meldra's GRUB ──▶ Meldra's kernel ──▶ signed modules
+firmware ──(trusts Microsoft)──▶ shim ──(trusts keys you enroll)──▶ Meldra's GRUB ──▶ Meldra's unified kernel image ──▶ signed modules
+                                                                                     (kernel + microcode + initramfs + command line)
 ```
 
 | Piece | Signed by | Where it comes from |
@@ -13,6 +14,7 @@ firmware ──(trusts Microsoft)──▶ shim ──(trusts keys you enroll)�
 | MokManager (`mmx64.efi`) | Debian's key, which shim trusts | Debian 13's `shim-helpers-amd64-signed`, pinned |
 | GRUB (`grubx64.efi`) | Meldra's Secure Boot key | GRUB 2.14 built from source (signature-verified tarball), SBAT `grub,5` + `grub.meldra,1` |
 | Kernel (`vmlinuz`) | Meldra's Secure Boot key | `tools/build_kernel.py`; carries an SBAT section (`kernel/sbat.csv`) |
+| Unified kernel images (`meldra-uki.efi`, `meldra-uki-recovery.efi`) | Meldra's Secure Boot key | the `meldra-uki` package: systemd-stub 263 (only the stub is built from systemd's source, with an SBAT entry `systemd-stub.meldra`) holding the signed kernel, the microcode, the initramfs and the command line (`tools/uki.py`) |
 | Kernel modules | a key made for each kernel build | `CONFIG_MODULE_SIG_FORCE`: unsigned modules are refused |
 
 The `meldra-boot` package holds shim, MokManager, the signed GRUB and Meldra's certificate. The ISO builder and the
@@ -39,11 +41,18 @@ If you would rather not enroll a key, turn Secure Boot off in the firmware setti
 ## What is checked, and what is not
 
 - Firmware checks shim against Microsoft's keys. Shim checks GRUB against Meldra's enrolled key and GRUB's SBAT
-  generation against its revocation list. GRUB asks shim to check the kernel, and the kernel checks every
-  module.
-- The initramfs, GRUB's configuration file and the kernel command line are **not** signed. Someone with physical
-  access could change them. They could not change the kernel or its modules. Encrypting the disk protects your
-  data. Signed unified kernel images, which close this gap, are planned.
+  generation against its revocation list. On an installed system GRUB chainloads Meldra's unified kernel image,
+  which shim checks against Meldra's key, and the kernel checks every module.
+- The unified kernel image holds the initramfs and the kernel command line under the same signature, and while
+  Secure Boot is on its stub ignores any command line GRUB passes. The initramfs needs no command line to find
+  the system: it looks for the partition named `meldra-root`, so one signed image starts every installed system.
+  Mantle's `[boot] kernel-options` therefore apply only with Secure Boot off; recovery mode has its own signed
+  image.
+- GRUB's configuration file is still unsigned. Someone with physical access could edit it to start the separately
+  signed kernel (`vmlinuz`, kept on the EFI partition for systems installed before the unified images) with an
+  initramfs of their own. Removing that kernel from the EFI partition, and later revoking older kernels through
+  SBAT, closes this. The live ISO still starts the kernel and initramfs separately. Encrypting the disk protects
+  your data either way.
 - Under Secure Boot, GRUB loads only the modules built into it. The ISO and the installed system need nothing
   else.
 

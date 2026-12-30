@@ -27,6 +27,21 @@ processor threads, and at most one job per 2 GiB available), and it stops a buil
 1.5 GiB, so a large build cannot freeze the machine. `-j N` sets the jobs; `-k` goes on after a failure with the
 recipes that do not need the failed one. Recipes for dependencies that are not packages yet are built first.
 
+### On Meldra itself
+
+Kbuild runs on an installed Meldra too. Install the compiler and the build tools, get this repository, and take
+dependencies from the signed repository:
+
+```sh
+sudo kiln -S gcc binutils make pkgconf patch meson ninja cmake
+git clone https://github.com/XenoTechWorks/Meldra-OS && cd Meldra-OS
+kbuild/kbuild build --repository htop
+sudo kiln -U build/packages/htop-*.kiln
+```
+
+Tried on the GNOME live ISO in QEMU on 2026-12-30: `tree` (make), `htop` (autotools), `opus` (meson) and `btop`
+(cmake, with link-time optimisation) built there.
+
 ## Importing from Arch Linux
 
 Arch's binary packages do not run on Meldra as they are. Of ten popular ones tested, one did: the rest need other
@@ -94,6 +109,21 @@ expect = ["usr/bin/htop"]
 `{version}` in the URL is the package version; `{destdir}` (the package directory) and `{sysroot}` can be used in
 options, install arguments and environment values.
 
+Meldra's own packages build from this repository instead of a download: `source.path` names the folders they use,
+each copied into `$SRC` under its own name, so the build reads only what the recipe declares:
+
+```toml
+[source]
+path = ["update", "keys"]      # $SRC/update and $SRC/keys
+
+[build]
+system = "script"
+script = """
+$CC $CFLAGS -o meldra-updater "$SRC/update/meldra-updater.c" $(pkg-config --cflags --libs gtk4 json-glib-1.0)
+install -Dm755 meldra-updater "$DESTDIR/usr/bin/meldra-updater"
+"""
+```
+
 ## How a build stays clean
 
 Each build gets a fresh sysroot holding only the Meldra packages the recipe names (and what they need), and is
@@ -121,7 +151,8 @@ fails, its error lines and the end of the log are shown.
 
 - **Tools:** acl, attr, bc, btop, bzip2, file, htop, jq, lsof, nnn, pkgconf, rsync, strace, tmux, tree, unzip, wget,
   which, xxhash, zip, zstd; git, make, Perl, man-db and groff; GnuPG (with libassuan, libksba, npth, pinentry);
-  binutils and gcc (`sudo kiln -S gcc`, not on the images).
+  binutils and gcc (`sudo kiln -S gcc`, not on the images); the build tools patch, meson, ninja and cmake, so Kbuild
+  runs on Meldra itself.
 - **System services:** OpenSSH, chrony, cronie and logrotate, nftables and iptables (with libmnl, libnftnl and the
   netfilter libraries), Avahi and nss-mdns, power-profiles-daemon, fprintd and libfprint.
 - **VPNs:** wireguard-tools, OpenVPN and NetworkManager-openvpn.
@@ -132,11 +163,18 @@ fails, its error lines and the end of the log are shown.
   client-only Samba for gvfs.
 - **Printing:** qpdf, libcupsfilters, libppd, cups-filters, cups-browsed, Ghostscript, Gutenprint.
 
-The GNOME stack and most of Meldra's own packages are still built by the Python recipes in
-`tools/build_gnome_platform.py`, which can depend on Kbuild packages (a recipe's version pins it); moving them to
-Kbuild recipes is on the [roadmap](roadmap.md).
+- **Meldra's own packages** (`source.path`): Hearth, Kiln, Mantle, meldra-session, meldra-greeter, meldra-reauth,
+  meldra-installer, meldra-update (with Software Updates), meldra-desktop-apps, meldra-backgrounds,
+  meldra-hwreport and meldra-crypt-initramfs.
+- **Hardware video and games:** intel-gmmlib, intel-media-driver and libva-intel-driver (Intel's VA-API drivers),
+  libva-utils (`vainfo`), steam-devices (Valve's udev rules).
 
-Build-machine tools some recipes need (valac, gperf, nasm, itstool, TypeScript's tsc, pyparsing and Parse::Yapp) are
+The GNOME stack is still built by the Python recipes in `tools/build_gnome_platform.py`, which can depend on Kbuild
+packages (a recipe's version pins it). Two of Meldra's own packages stay there, because they combine several pinned
+downloads and are signed with Meldra's Secure Boot key: `meldra-boot` (shim, MokManager, GRUB) and `meldra-uki`
+(systemd-stub with the kernel, microcode and initramfs).
+
+Build-machine tools some recipes need (valac, gperf, nasm, itstool, TypeScript's tsc, pyparsing, pyelftools and Parse::Yapp) are
 pinned in `sources.lock.toml` and built into `build/host-tools` by `tools/build_host_tools.py`; Kbuild puts them on
 `PATH`, `PYTHONPATH` and `PERL5LIB`.
 

@@ -43,19 +43,24 @@ breaking Linux compatibility.
 - **The everyday apps**: Image Viewer, Videos, Music, Document Viewer, Archive Manager, Calculator, Calendar, Disks,
   Disk Usage, System Monitor and Camera, and **Software** with Flathub ready for anything else
   ([what comes ready](docs/everyday.md)).
-- **Media that plays**: H.264, H.265, VP9, AV1, AAC, MP3 and more through GStreamer and FFmpeg.
+- **Media that plays**: H.264, H.265, VP9, AV1, AAC, MP3 and more through GStreamer and FFmpeg, decoded by the
+  graphics card where it can (VA-API: Mesa for AMD and NVIDIA, Intel's media driver).
 - **Phones, cameras and network shares** in Files (MTP, SMB, NFS, SFTP), printers found on their own (CUPS,
   driverless printing, Gutenprint), network time, and every language in UTF-8.
 - **A firewall on by default** (nftables), SSH (the server a switch away), WireGuard and OpenVPN, power profiles,
   cron and log rotation; git, GnuPG, Perl, make and `man` for developers, gcc one command away.
 - **Intel, AMD and NVIDIA graphics** through Mesa 26 (iris/ANV, radeonsi/RADV, nouveau/NVK), plus CPU microcode,
   laptop drivers, SOF audio, Wi-Fi and Bluetooth firmware.
-- **Secure Boot:** Microsoft-signed shim → signed GRUB → signed kernel → signed modules. You enroll Meldra's key
-  once ([how](docs/secure-boot.md)).
+- **Secure Boot:** Microsoft-signed shim → signed GRUB → a signed unified kernel image (kernel, early-boot image
+  and command line in one signed file) → signed modules. You enroll Meldra's key once ([how](docs/secure-boot.md)).
 - **A seven-step installer** with encryption, install alongside other systems, and a swap file.
+- **Software Updates**: the system checks for updates every six hours and the desktop shows a notification; one
+  window lists them and installs them ([details](docs/updates.md#software-updates-and-the-automatic-check)).
+- **Games**: Steam and Bottles (for Windows programs) from Flathub, with controller access set up
+  ([how](docs/everyday.md#games-steam-and-wine)).
 - **Kiln, a pacman-style package manager**: `sudo kiln -S gnome-text-editor`, `sudo kiln -Syu`, with signed packages, dependencies and progress bars; updates keep the previous kernel bootable, `sudo kiln rollback` undoes any install, upgrade or removal, and an update that stops partway (even from a power cut) undoes itself ([details](docs/updates.md#undoing-a-transaction-states-and-rollback)).
 - **Mantle, one file for the whole system setup**: `/etc/meldra/system.toml` holds the hostname, time zone, keyboard, boot menu, services and update source; `sudo mantle` edits it in a full-screen menu and `sudo mantle apply` makes it so. Like Nix, but without packages ([details](docs/mantle.md)).
-- **Kbuild, the package build system**: short commented TOML recipes (`recipes/htop/recipe.toml`) become Kiln packages, built against Meldra's own libraries and checked before they are packed; `kbuild import tmux` writes one from Arch Linux's packaging, `kbuild new URL` from any release, and a full-screen browser builds them ([details](docs/kbuild.md)).
+- **Kbuild, the package build system**: short commented TOML recipes (`recipes/htop/recipe.toml`) become Kiln packages, built against Meldra's own libraries and checked before they are packed; `kbuild import tmux` writes one from Arch Linux's packaging, `kbuild new URL` from any release, and a full-screen browser builds them. Meldra's own programs are Kbuild recipes too ([details](docs/kbuild.md)).
 - **Recovery mode and boot fallback**: a password-protected repair menu in the boot menu, and the previous kernel starts by itself if a new one fails three times.
 - **Fingerprint login**: fprintd with libfprint's drivers; enroll with `fprintd-enroll`, then unlock GNOME's lock screen with a finger.
 - **Fonts** for Chinese, Japanese and Korean, colour emoji, and each desktop's own interface fonts.

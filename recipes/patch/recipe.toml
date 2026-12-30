@@ -1,0 +1,35 @@
+# Kbuild recipe for patch, imported from Arch Linux's patch 2.8.1-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/patch). `kbuild build patch` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "patch"
+version = "2.8.1"
+summary = "A utility to apply patch files to original sources"
+license = "GPL-3.0-or-later"
+homepage = "https://www.gnu.org/software/patch/"
+
+[source]
+url = "https://ftp.gnu.org/gnu/patch/patch-{version}.tar.xz"
+sha256 = "3240c7959c5347c8ed347e3c4201c0337bf4240d5cf09d68889e58eeaba30e17"
+# The checksum taken from this download of the release archive (Arch builds from the git tag v2.8.1, so its checksum cannot be compared).
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "autotools"
+
+# Extra options for the build system.
+options = []
+
+# Packages needed to run it (Arch's depends that Meldra has).
+# Kbuild applies recipes' patches with GNU patch, so building on Meldra needs it (ed-style patches are not used).
+dependencies = ["glibc", "attr"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = []
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/patch"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""

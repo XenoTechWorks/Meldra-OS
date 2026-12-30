@@ -7,4 +7,7 @@
 /usr/bin/wireplumber &
 /usr/bin/pipewire-pulse &
 
+# Software Updates says when the automatic check finds updates (meldra-update; installed systems only).
+[ -x /usr/libexec/meldra/update-notifier ] && /usr/libexec/meldra/update-notifier &
+
 exec /usr/bin/start-cosmic

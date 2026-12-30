@@ -1880,6 +1880,13 @@ url = "https://ftp.gnu.org/gnu/grub/grub-2.14.tar.xz"
 sha256 = "bc8d3c73535b8838d8c8e2654d73edc4e6ae8c8acdb45d5df5dc9a1547446d43"
 role = "GRUB for x86_64-efi, the boot menu shim starts; grub-2.14.tar.xz.sig verified with gnu-keyring.gpg (Daniel Kiper, BE5C 2320 9ACD DACE B20D B0A2 8C81 89F1 988C 2166)"
 
+[boot.systemd_stub]
+version = "263"
+url = "https://github.com/systemd/systemd/archive/refs/tags/v263.tar.gz"
+file = "systemd-263.tar.gz"
+sha256 = "0749f85aab882f95d0125077682276e4b3553af9e818ac10a8e16844f46c6851"
+role = "systemd-stub (linuxx64.efi.stub) only, the EFI program at the front of Meldra's signed unified kernel images; nothing else of systemd is built or shipped (GitHub tag archive, digest of this download)"
+
 [boot.shim_signed]
 version = "16.1-2~deb13u1"
 url = "https://deb.debian.org/debian/pool/main/s/shim-signed/shim-signed_1.51~1+deb13u1+16.1-2~deb13u1_amd64.deb"
@@ -2081,6 +2088,12 @@ version = "3.3.4"
 url = "https://files.pythonhosted.org/packages/ec/8b/ce4d6756098c77d74e9a6d7c9c3f705d72c66f9e05f4af7a0305c6a2dbb3/pyparsing-3.3.4-py3-none-any.whl"
 sha256 = "908d480b884e4c8418067f47abf4c4a90ac920b2b4e9436d6ca18080337b2dac"
 role = "Flatpak's build-time variant schema compiler imports it (build-time Python module; PyPI sha256)"
+
+[host_tools.pyelftools]
+version = "0.33"
+url = "https://files.pythonhosted.org/packages/46/2a/f9697576603dae937727827505a6126a066affb227034e77e6f9068910da/pyelftools-0.33-py3-none-any.whl"
+sha256 = "f215ad5f47d3f1373a21496a6c9e0707c622840d0622f23ff7ce08678b020036"
+role = "systemd-stub's build turns its ELF output into an EFI program with it (build-time Python module; PyPI sha256)"
 
 [host_tools.parse_yapp]
 version = "1.21"

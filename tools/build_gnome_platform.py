@@ -50,7 +50,7 @@ def host_tool(name: str) -> str:
     return found
 
 
-OWNED = {"meldra-session": "0.1.0", "meldra-backgrounds": "0.1.0", "meldra-desktop-apps": "0.1.0", "meldra-installer": "0.1.0", "meldra-update": "0.1.0", "meldra-boot": "0.1.0", "meldra-hwreport": "0.1.0", "meldra-reauth": "0.1.0", "mantle": "0.1.0", "meldra-greeter": "0.1.0", "meldra-crypt-initramfs": "0.1.0",
+OWNED = {"meldra-boot": "0.1.0",
          "gi-typelibs": "1.86.0"}   # built from this repository, so there is no upstream pin
 
 
@@ -62,6 +62,8 @@ def pin(lock_data: dict, name: str) -> dict:
     """A package's pin: the gnome section first, then the older desktop section."""
     if name in OWNED:
         return {"version": OWNED[name]}
+    if name == "meldra-uki":   # the kernel inside it decides its version
+        return {"version": lock_data["linux"]["version"]}
     name = {"libltdl": "libtool", "libglycin": "glycin"}.get(name, name)   # libltdl is built from the libtool tarball
     key = name.replace("-", "_")
     for section in ("gnome", "cosmic"):
@@ -852,34 +854,6 @@ def gi_typelibs_build(pkg: Package, lock: dict, cache: Path, work: Path, output:
     build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
-def session_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
-    """meldra-session (init/meldra-session.c): compiled against the target sysroot with Hearth's warning level."""
-    unit = work / pkg.name
-    unit.mkdir()
-    sysroot = desktop.make_sysroot(output, unit, pkg.deps)
-    root = sysroot.resolve()
-    stage = unit / "package/root"
-    (stage / "usr/bin").mkdir(parents=True)
-    (stage / "etc/pam.d").mkdir(parents=True)
-    binary = stage / "usr/bin/meldra-session"
-    subprocess.run(
-        ["gcc", f"--sysroot={root}", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-pedantic",
-         "-o", str(binary), "init/meldra-session.c", f"-Wl,-rpath-link,{root}/usr/lib", f"-Wl,-rpath-link,{root}/lib64",
-         "-lpam"], check=True)
-    require_glibc_elf(binary)
-    shutil.copy2("init/pam.d/meldra-session", stage / "etc/pam.d/meldra-session")
-    (stage / "usr/libexec/meldra").mkdir(parents=True)
-    # One starter pair per desktop (each ISO's greetd config names its own).
-    for script in ("start-gnome", "gnome-session-inner", "start-budgie", "budgie-session-inner",
-                   "start-cosmic", "cosmic-session-inner", "session-common"):
-        target = stage / "usr/libexec/meldra" / script
-        shutil.copy2(f"init/{script}.sh", target)
-        target.chmod(0o755)
-    for script in ("network-up", "udhcpc-script"):
-        target = stage / "usr/libexec/meldra" / script
-        shutil.copy2(f"init/network/{script}.sh", target)
-        target.chmod(0o755)
-    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
 def greetd_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
@@ -1027,92 +1001,14 @@ def efibootmgr_build(pkg: Package, lock: dict, cache: Path, work: Path, output: 
     build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
-def meldra_crypt_initramfs_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
-    """Early userspace that unlocks an optional LUKS root before Hearth starts."""
-    del cache
-    unit = work / pkg.name
-    unit.mkdir()
-    sysroot = desktop.make_sysroot(output, unit, pkg.deps)
-    initroot = unit / "initroot"
-    shutil.copytree(sysroot, initroot, symlinks=True)
-    for relative in ("usr/include", "usr/share", "usr/lib/pkgconfig", "usr/lib64/gconv"):
-        path = initroot / relative
-        if path.exists():
-            shutil.rmtree(path)
-    for archive in initroot.rglob("*.a"):
-        archive.unlink()
-    (initroot / "dev").mkdir(exist_ok=True)
-    (initroot / "proc").mkdir(exist_ok=True)
-    (initroot / "sys").mkdir(exist_ok=True)
-    (initroot / "run/cryptsetup").mkdir(parents=True, exist_ok=True)
-    (initroot / "newroot").mkdir(exist_ok=True)
-    init = initroot / "init"
-    shutil.copy2("init/crypt-root-init.sh", init)
-    init.chmod(0o755)
-    stage = unit / "package/root/usr/lib/meldra"
-    stage.mkdir(parents=True)
-    subprocess.run([sys.executable, "tools/pack_rootfs.py", "--root", str(initroot),
-                    "--output", str(stage / "crypt-root-initramfs.img")], check=True)
-    build(manifest(stage.parents[2], pkg.name, lock["version"], pkg.deps),
-          output / f"{pkg.name}-{lock['version']}.kiln")
 
 
-def meldra_hwreport_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
-    """meldra-hwreport (hwreport/): a text report of what works on this computer, for hardware testing."""
-    del cache
-    stage = work / pkg.name / "package/root"
-    (stage / "usr/bin").mkdir(parents=True)
-    shutil.copy2("hwreport/meldra-hwreport", stage / "usr/bin/meldra-hwreport")
-    (stage / "usr/bin/meldra-hwreport").chmod(0o755)
-    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
-def meldra_update_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
-    """meldra-update (update/meldra-update), the public half of Meldra's update signing key (keys/), and the
-    repository address: the signed index and packages that tools/publish_updates.py uploads to this project's
-    "updates" release."""
-    del cache
-    stage = work / pkg.name / "package/root"
-    (stage / "usr/bin").mkdir(parents=True)
-    shutil.copy2("update/meldra-update", stage / "usr/bin/meldra-update")
-    (stage / "usr/bin/meldra-update").chmod(0o755)
-    (stage / "usr/share/meldra").mkdir(parents=True)
-    shutil.copy2("keys/meldra-update.pub", stage / "usr/share/meldra/update-key.pub")
-    (stage / "etc/meldra").mkdir(parents=True)
-    (stage / "etc/meldra/update.conf").write_text(
-        "# Where meldra-update finds Meldra's signed package repository (index.json, index.json.sig, packages).\n"
-        "url = https://github.com/XenoTechWorks/Meldra-OS/releases/download/updates/\n", encoding="utf-8")
-    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
-# What recovery mode starts besides its menu: the normal services needed to repair the system (devices, the
-# hostname, /tmp and swap on installed systems), linked so they stay exactly what a normal start runs.
-RECOVERY_SERVICES = ("01-devpts", "02-tmp", "03-hostname", "03-swap", "10-udev", "11-udev-trigger")
 
 
-def mantle_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
-    """Mantle (mantle/): the `mantle` command for /etc/meldra/system.toml, recovery mode's menu and service set,
-    and the service that clears the boot-failure counter once Meldra is up."""
-    del cache
-    stage = work / pkg.name / "package/root"
-    module = stage / "usr/lib/meldra/mantle"
-    shutil.copytree("mantle", module, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    launchers = {"usr/bin/mantle": "mantle", "usr/libexec/meldra/meldra-recovery": "mantle.recovery"}
-    for target, name in launchers.items():
-        launcher = stage / target
-        launcher.parent.mkdir(parents=True, exist_ok=True)
-        launcher.write_text("#!/bin/sh\nexport PYTHONPATH=/usr/lib/meldra${PYTHONPATH:+:$PYTHONPATH}\n"
-                            f'exec /usr/bin/python3 -m {name} "$@"\n', encoding="utf-8")
-        launcher.chmod(0o755)
-    services = stage / "etc/meldra/services"
-    services.mkdir(parents=True)
-    shutil.copy2("init/mantle/96-mantle-boot-ok.service", services / "96-mantle-boot-ok.service")
-    recovery = stage / "etc/meldra/recovery"
-    recovery.mkdir(parents=True)
-    shutil.copy2("init/mantle/90-recovery.service", recovery / "90-recovery.service")
-    for name in RECOVERY_SERVICES:
-        (recovery / f"{name}.service").symlink_to(f"../services/{name}.service")
-    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
 def ca_certificates_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
@@ -1589,6 +1485,63 @@ def meldra_boot_build(pkg: Package, lock: dict, cache: Path, work: Path, output:
           output / f"{pkg.name}-{OWNED[pkg.name]}.kiln")
 
 
+def meldra_uki_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
+    """Meldra's signed unified kernel images, in /usr/lib/meldra/uki for the installer and Kiln to copy to the EFI
+    system partition:
+
+      meldra-uki.efi            systemd-stub with the kernel, the microcode and the initramfs, and the normal command
+                            line (mantle/boot.py's BASE_OPTIONS and the default kernel options)
+      meldra-uki-recovery.efi   the same with recovery mode's command line
+
+    Signed with Meldra's Secure Boot key: with Secure Boot on, the stub ignores a command line from GRUB, so the
+    initramfs and command line are covered by the signature too. The stub is the only part of systemd built: from
+    its pinned source, natively (it is a freestanding EFI program), with its SBAT entry naming Meldra."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from tools.secureboot import KEY, sign
+    from tools import uki
+    from mantle.boot import BASE_OPTIONS
+    from mantle.model import BY_NAME
+    if not KEY.is_file():
+        raise RuntimeError(f"meldra-uki needs Meldra's Secure Boot key ({KEY}); see tools/secureboot.py")
+    lock_data = tomllib.loads(Path("sources.lock.toml").read_text(encoding="utf-8"))
+    stub_lock = lock_data["boot"]["systemd_stub"]
+    unit = work / pkg.name
+    unit.mkdir()
+    top = source(stub_lock, cache, unit / "systemd-source")
+    build_dir = unit / "stub-build"
+    meson = pinned_meson(lock_data["host_tools"]["meson"], cache, unit)
+    env = {**os.environ, "PYTHONPATH": str(Path("build/host-tools/python-modules").resolve())}
+    subprocess.run([*meson, "setup", str(build_dir), str(top), "-Dbootloader=enabled", "-Defi=true",
+                    "-Dmode=release", "-Dtests=false", "-Dman=disabled", "-Dhtml=disabled", "-Dtranslations=false",
+                    "-Defi-secondary-arch=disabled", "-Dsbat-distro=meldra", "-Dsbat-distro-summary=Meldra OS",
+                    "-Dsbat-distro-pkgname=meldra-uki", f"-Dsbat-distro-version={stub_lock['version']}",
+                    "-Dsbat-distro-url=https://github.com/XenoTechWorks/Meldra-OS"],
+                   env=env, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["ninja", "-C", str(build_dir), f"-j{os.environ.get('MELDRA_JOBS', '2')}",
+                    "src/boot/linuxx64.efi.stub"], env=env, check=True, stdout=subprocess.DEVNULL)
+    stub = build_dir / "src/boot/linuxx64.efi.stub"
+    data = stub.read_bytes()
+    if str(Path.home()).encode() in data or str(unit).encode() in data:
+        raise RuntimeError("linuxx64.efi.stub contains a build-machine path")
+    for kernel_package in ("linux", "linux-modules"):   # tools/build_kernel.py builds them
+        desktop.VERSIONS.setdefault(kernel_package, lock_data["linux"]["version"])
+    sysroot = desktop.make_sysroot(output, unit, ("linux", "meldra-crypt-initramfs", "microcode"))
+    kernel = sysroot / "boot/vmlinuz"
+    initrds = [sysroot / "boot/ucode.img", sysroot / "usr/lib/meldra/crypt-root-initramfs.img"]
+    os_release = unit / "os-release"
+    os_release.write_text('NAME="Meldra OS"\nID=meldra\nPRETTY_NAME="Meldra OS"\n'
+                          'HOME_URL="https://github.com/XenoTechWorks/Meldra-OS"\n', encoding="utf-8")
+    options = " ".join([BASE_OPTIONS, *BY_NAME["boot.kernel-options"].default])
+    stage = unit / "package/root/usr/lib/meldra/uki"
+    stage.mkdir(parents=True)
+    for name, cmdline in (("meldra-uki.efi", options),
+                          ("meldra-uki-recovery.efi", f"{BASE_OPTIONS} meldra.recovery")):
+        uki.assemble(stub, kernel, initrds, cmdline, os_release, lock["version"] + "-meldra", stage / name)
+        sign(stage / name)
+    build(manifest(unit / "package/root", pkg.name, lock["version"], pkg.deps),
+          output / f"{pkg.name}-{lock['version']}.kiln")
+
+
 def wireless_regdb_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
     """Install cfg80211's signed regulatory database, which is released separately from linux-firmware."""
     unit = work / pkg.name
@@ -1843,21 +1796,6 @@ def keyutils_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Pa
     build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
-def meldra_backgrounds_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
-    """Meldra's default background, as a GSettings schema override: GNOME's own Adwaita wallpaper (light and dark
-    variants, from gnome-backgrounds). Meldra ships no artwork of its own here."""
-    del cache
-    stage = work / pkg.name / "package/root"
-    schemas = stage / "usr/share/glib-2.0/schemas"
-    schemas.mkdir(parents=True)
-    (schemas / "50_meldra-backgrounds.gschema.override").write_text(
-        "[org.gnome.desktop.background]\n"
-        "picture-uri='file:///usr/share/backgrounds/gnome/adwaita-l.jxl'\n"
-        "picture-uri-dark='file:///usr/share/backgrounds/gnome/adwaita-d.jxl'\n"
-        "picture-options='zoom'\n\n"
-        "[org.gnome.desktop.screensaver]\n"
-        "picture-uri='file:///usr/share/backgrounds/gnome/adwaita-d.jxl'\n")
-    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
 def fastfetch_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
@@ -1890,31 +1828,6 @@ def fastfetch_build(pkg: Package, lock: dict, cache: Path, work: Path, output: P
     build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
-def meldra_greeter_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
-    """meldra-greeter: the GTK login screen, plus greetd's configuration and PAM stacks."""
-    del cache
-    unit = work / pkg.name
-    unit.mkdir()
-    sysroot = desktop.make_sysroot(output, unit, pkg.deps)
-    root = sysroot.resolve()
-    stage = unit / "package/root"
-    env = {**os.environ, "PKG_CONFIG_SYSROOT_DIR": str(root),
-           "PKG_CONFIG_LIBDIR": f"{root}/usr/lib/pkgconfig:{root}/usr/share/pkgconfig"}
-    flags = subprocess.run(["pkg-config", "--cflags", "--libs", "gtk4", "json-glib-1.0"], env=env,
-                           capture_output=True, text=True, check=True).stdout.split()
-    binary = stage / "usr/libexec/meldra/meldra-greeter"
-    binary.parent.mkdir(parents=True)
-    subprocess.run(["gcc", f"--sysroot={root}", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror",
-                    "-o", str(binary), "desktop/meldra-greeter.c", *flags, "-Wl,--allow-shlib-undefined",
-                    f"-Wl,-rpath-link,{root}/usr/lib", f"-Wl,-rpath-link,{root}/lib64"], check=True)
-    require_glibc_elf(binary)
-    for source_file, target in (("init/greetd/config.toml", "etc/greetd/config.toml"),
-                                ("init/greetd/session-env.conf", "etc/meldra/session-env.conf"),
-                                ("init/pam.d/greetd", "etc/pam.d/greetd"),
-                                ("init/pam.d/greetd-greeter", "etc/pam.d/greetd-greeter")):
-        (stage / target).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source_file, stage / target)
-    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
 def sudo_post(stage: Path, *_: Path) -> None:
@@ -1951,84 +1864,10 @@ def nano_post(stage: Path, *_: Path) -> None:
         "set linenumbers\nset mouse\nset autoindent\nset indicator\nset constantshow\n", encoding="utf-8")
 
 
-def meldra_reauth_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
-    """meldra-reauth: checks the logged-in user through PAM for GNOME Shell's lock screen and recovery mode."""
-    del cache
-    unit = work / pkg.name
-    unit.mkdir()
-    sysroot = desktop.make_sysroot(output, unit, pkg.deps)
-    root = sysroot.resolve()
-    stage = unit / "package/root"
-    binary = stage / "usr/libexec/meldra/meldra-reauth"
-    binary.parent.mkdir(parents=True)
-    subprocess.run(["gcc", f"--sysroot={root}", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror",
-                    "-o", str(binary), "desktop/meldra-reauth.c", "-lpam",
-                    f"-Wl,-rpath-link,{root}/usr/lib", f"-Wl,-rpath-link,{root}/lib64"], check=True)
-    require_glibc_elf(binary)
-    for name in ("meldra-unlock", "meldra-unlock-fingerprint"):
-        (stage / "etc/pam.d").mkdir(parents=True, exist_ok=True)
-        shutil.copy2(f"init/pam.d/{name}", stage / "etc/pam.d" / name)
-    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
-def meldra_installer_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
-    """meldra-installer: the meldra-install back end, the Install Meldra window, and its polkit action."""
-    del cache
-    unit = work / pkg.name
-    unit.mkdir()
-    # Compile against the libraries only; busybox, the disk tools and the kernel are runtime dependencies.
-    sysroot = desktop.make_sysroot(output, unit, ("glibc", "glib", "gtk", "json-glib"))
-    root = sysroot.resolve()
-    stage = unit / "package/root"
-    (stage / "usr/sbin").mkdir(parents=True)
-    (stage / "usr/bin").mkdir(parents=True)
-    target = stage / "usr/sbin/meldra-install"
-    shutil.copy2("installer/meldra-install.sh", target)
-    target.chmod(0o755)
-    env = {**os.environ, "PKG_CONFIG_SYSROOT_DIR": str(root),
-           "PKG_CONFIG_LIBDIR": f"{root}/usr/lib/pkgconfig:{root}/usr/share/pkgconfig"}
-    flags = subprocess.run(["pkg-config", "--cflags", "--libs", "gtk4", "json-glib-1.0"], env=env,
-                           capture_output=True, text=True, check=True).stdout.split()
-    binary = stage / "usr/bin/meldra-installer-gui"
-    subprocess.run(["gcc", f"--sysroot={root}", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror",
-                    "-o", str(binary), "installer/meldra-installer-gui.c", *flags, "-Wl,--allow-shlib-undefined",
-                    f"-Wl,-rpath-link,{root}/usr/lib", f"-Wl,-rpath-link,{root}/lib64"], check=True)
-    require_glibc_elf(binary)
-    for source_file, destination in (
-            ("installer/org.meldra.installer.policy", "usr/share/polkit-1/actions/org.meldra.installer.policy"),
-            ("installer/org.meldra.Installer.desktop", "usr/share/applications/org.meldra.Installer.desktop"),
-            ("installer/org.meldra.Installer.svg", "usr/share/icons/hicolor/scalable/apps/org.meldra.Installer.svg")):
-        (stage / destination).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source_file, stage / destination)
-    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
-def meldra_desktop_apps_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
-    """Build Meldra's compact GTK core applications."""
-    del cache
-    unit = work / pkg.name
-    unit.mkdir()
-    sysroot = desktop.make_sysroot(output, unit, pkg.deps)
-    root = sysroot.resolve()
-    stage = unit / "package/root"
-    (stage / "usr/bin").mkdir(parents=True)
-    (stage / "usr/share/applications").mkdir(parents=True)
-    env = {**os.environ, "PKG_CONFIG_SYSROOT_DIR": str(root),
-           "PKG_CONFIG_LIBDIR": f"{root}/usr/lib/pkgconfig:{root}/usr/share/pkgconfig"}
-    flags = subprocess.run(["pkg-config", "--cflags", "--libs", "gtk4"], env=env,
-                           capture_output=True, text=True, check=True).stdout.split()
-    binary = stage / "usr/bin/meldra-desktop-app"
-    subprocess.run(["gcc", f"--sysroot={root}", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror",
-                    "-Wno-deprecated-declarations",
-                    "-o", str(binary), "desktop/meldra-apps.c", *flags,
-                    "-Wl,--allow-shlib-undefined",
-                    f"-Wl,-rpath-link,{root}/usr/lib", f"-Wl,-rpath-link,{root}/lib64"], check=True)
-    require_glibc_elf(binary)
-    for name in ("files", "text-editor", "settings"):
-        (stage / "usr/bin" / f"meldra-{name}").symlink_to("meldra-desktop-app")
-    for launcher in Path("desktop/applications").glob("*.desktop"):
-        shutil.copy2(launcher, stage / "usr/share/applications" / launcher.name)
-    build(manifest(stage, pkg.name, lock["version"], pkg.deps), output / f"{pkg.name}-{lock['version']}.kiln")
 
 
 def cmake_build(pkg: Package, lock: dict, cache: Path, work: Path, output: Path) -> None:
@@ -2741,7 +2580,6 @@ PACKAGES = [
                  "-Dsecuredir=/usr/lib/security", "-Dsconfigdir=/etc/security", "--sysconfdir=/etc"),
         pattern="libpam.so.0.*",
     ),
-    Package("meldra-session", ("glibc", "linux-pam", "libxcrypt", "elogind"), kind="custom"),
     Package(
         # Rebuilt here (the graphics stack's copy predates elogind) so libseat can use elogind: cage, the login
         # screen's compositor, then gets its devices from the same seat manager as GNOME, with no seatd daemon.
@@ -2758,12 +2596,6 @@ PACKAGES = [
                  "libxkbcommon", "eudev", "libevdev", "mtdev", "libinput", "pixman", "seatd", "libdisplay-info"),
         kind="data", options=("-Dman-pages=disabled",), pattern="usr/bin/cage",
     ),
-    Package("meldra-greeter", ("glibc", "glib", "gtk", "json-glib", "greetd", "cage", "seatd", "linux-pam",
-                               "elogind"), kind="custom"),
-    Package("meldra-installer", ("busybox", "util-linux", "e2fsprogs", "dosfstools", "linux", "polkit", "glibc",
-                                 "glib", "gtk", "json-glib", "efibootmgr", "cryptsetup",
-                                 "meldra-crypt-initramfs", "tzdata", "xkeyboard-config"), kind="custom"),
-    Package("meldra-desktop-apps", ("glibc", "glib", "gtk"), kind="custom"),
     Package("gi-typelibs", ("glibc", "glib"), kind="custom"),
     Package(
         "json-c", ("glibc",), kind="cmake",
@@ -2927,6 +2759,8 @@ PACKAGES = [
         "mesa", ("glibc", "libdrm", "libffi", "expat", "wayland", "wayland-protocols", "zlib", "elfutils",
                  "vulkan-loader", "vulkan-headers", "gcc-runtime", "llvm", "libpciaccess", "spirv-tools",
                  "spirv-llvm-translator",
+                 # VA-API drivers (radeonsi, nouveau, virgl): hardware video decoding and encoding.
+                 "libva",
                  # GLX and X11 Vulkan: X11-only apps and games through Xwayland, budgie-session's GL check.
                  "libx11", "libxext", "libxfixes", "libxrandr", "libxshmfence", "libxxf86vm", "libxcb"),
         # llvmpipe (fast software OpenGL/GLES, for VMs and unsupported GPUs) and lavapipe ("swrast", software
@@ -2941,7 +2775,10 @@ PACKAGES = [
                  # AMD shaders still compile with Mesa's own ACO, not LLVM.
                  "-Dllvm=enabled", "-Dshared-llvm=enabled", "-Damd-use-llvm=false", "-Ddraw-use-llvm=true",
                  "-Dlibunwind=disabled", "-Dzstd=disabled", "-Dshader-cache=enabled", "-Dvalgrind=disabled",
-                 "-Dbuild-tests=false", "-Dgallium-va=disabled", "-Dvideo-codecs=[]", "-Dintel-rt=disabled",
+                 "-Dbuild-tests=false", "-Dintel-rt=disabled",
+                 # Hardware video: VA-API for the Gallium drivers, Vulkan Video for RADV, ANV and NVK; every
+                 # codec (H.264, H.265, VC-1, AV1, VP9), as the rest of Meldra's codecs ship.
+                 "-Dgallium-va=enabled", "-Dvideo-codecs=all",
                  "-Dgallium-rusticl=false", "-Dteflon=false", "-Dmicrosoft-clc=disabled", "-Dvulkan-layers=[]",
                  "-Dtools=[]", "-Dsysconfdir=/etc", "-Dlmsensors=disabled"),
         pattern="libgallium-*.so",
@@ -3081,15 +2918,12 @@ PACKAGES = [
     Package("linux-firmware", (), kind="custom"),
     Package("sof-firmware", (), kind="custom"),
     Package("microcode", (), kind="custom"),
-    Package("meldra-reauth", ("glibc", "linux-pam"), kind="custom"),
-    Package("mantle", ("python", "kiln", "meldra-reauth", "busybox"), kind="custom"),
     Package("adwaita-fonts", (), kind="custom"),
     Package("open-sans-fonts", (), kind="custom"),
     Package("noto-sans-mono-fonts", (), kind="custom"),
     Package("noto-cjk-fonts", (), kind="custom"),
     Package("noto-emoji-fonts", (), kind="custom"),
     Package("meldra-boot", (), kind="custom"),
-    Package("meldra-hwreport", ("python",), kind="custom"),
     Package("wireless-regdb", (), kind="custom"),
     Package(
         # Rebuilt with kmod so it loads drivers (Wi-Fi, AMD GPU, audio) for the hardware it finds, and with blkid.
@@ -3224,7 +3058,6 @@ PACKAGES = [
                      "--with-tmpfilesdir=no"),
             pattern="usr/lib/libcryptsetup.so.12"),
     Package("efibootmgr", ("glibc", "efivar", "popt"), kind="custom"),
-    Package("meldra-crypt-initramfs", ("busybox", "cryptsetup"), kind="custom"),
     Package("keyutils", ("glibc",), kind="custom"),
     Package("libblockdev", ("glibc", "glib", "eudev", "kmod", "cryptsetup", "lvm2", "util-linux", "e2fsprogs",
                             "libbytesize", "libnvme", "keyutils"), introspect=True, kind="cross-autotools",
@@ -3293,7 +3126,6 @@ PACKAGES = [
                      "-DJPEGXL_ENABLE_OPENEXR=OFF", "-DJPEGXL_ENABLE_PLUGINS=OFF", "-DJPEGXL_ENABLE_JNI=OFF",
                      "-DJPEGXL_BUNDLE_LIBPNG=OFF", "-DJPEGXL_ENABLE_TRANSCODE_JPEG=ON", "-DBUILD_TESTING=OFF"),
             pattern="libjxl.so.0*"),
-    Package("meldra-backgrounds", ("gnome-backgrounds",), kind="custom"),
     Package("shared-mime-info", ("glibc", "glib", "libxml2", "gcc-runtime"), kind="data",
             # The database is compiled when the image is assembled (update-mime-database), with every
             # package's definitions present.
@@ -3786,8 +3618,9 @@ PACKAGES = [
         pattern="libmount.so.1.*",
     ),
     Package(
-        "elogind", ("glibc", "libcap", "eudev", "dbus", "util-linux", "linux-pam", "libxcrypt"),
-        options=("-Dpam=true", "-Dacl=disabled", "-Daudit=disabled", "-Dselinux=disabled",
+        "elogind", ("glibc", "libcap", "eudev", "dbus", "util-linux", "linux-pam", "libxcrypt", "acl"),
+        # ACLs: devices udev tags "uaccess" (game controllers, VR headsets, /dev/uinput) belong to the active session.
+        options=("-Dpam=true", "-Dacl=enabled", "-Daudit=disabled", "-Dselinux=disabled",
                  "-Dman=disabled", "-Dhtml=disabled", "-Dtests=false",
                  # Without polkit support elogind refuses every privileged call from non-root users (power off,
                  # reboot, inhibitors); with it, polkit decides (active local sessions may power off).
@@ -3842,12 +3675,14 @@ PACKAGES = [
                      "-Denable_examples=false", "-Denable_asm=true")),
     *COSMIC_PACKAGES,
     Package("ca-certificates", (), kind="custom"),
-    Package("meldra-update", ("python", "kiln", "openssl", "ca-certificates"), kind="custom"),
     # The web browser, for every desktop (Mozilla's signed build; see firefox_build).
     Package("firefox", ("glibc", "gcc-runtime", "glib", "gtk3", "pango", "cairo", "gdk-pixbuf", "dbus", "fontconfig",
                         "freetype", "libx11", "libxcb", "libxext", "libxrandr", "libxcomposite", "libxdamage",
                         "libxfixes", "libxi", "libxtst", "libxcursor", "libxrender", "libxkbcommon", "alsa-lib",
                         "pulseaudio", "at-spi2-core", "mesa"), kind="custom"),
+    # Signed unified kernel images (systemd-stub + kernel + microcode + initramfs + command line). Last: the
+    # initramfs is a Kbuild recipe (meldra-crypt-initramfs) that needs packages built above.
+    Package("meldra-uki", ("linux", "meldra-crypt-initramfs", "microcode"), kind="custom"),
 ]
 
 
@@ -4579,8 +4414,6 @@ def main() -> int:
                     gi_typelibs_build(pkg, lock, args.cache, work, args.output)
                 elif pkg.name == "libltdl":
                     ltdl_build(pkg, lock, args.cache, work, args.output)
-                elif pkg.name == "meldra-session":
-                    session_build(pkg, lock, args.cache, work, args.output)
                 elif pkg.name == "gnome-shell":
                     gnome_shell_build(pkg, lock, args.cache, work, args.output)
                 elif pkg.name == "icu":

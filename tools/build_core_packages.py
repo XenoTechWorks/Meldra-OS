@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Build the packages owned by the Meldra OS repository."""
+"""Package BusyBox, built separately (the BUSYBOX binary the Makefile names). Meldra's own packages, Hearth and
+Kiln among them, are Kbuild recipes now: `kbuild/kbuild build hearth kiln ...` (recipes/, source.path)."""
 
 from __future__ import annotations
 
@@ -27,37 +28,6 @@ def write_manifest(
         f'dependencies = [{dependency_list}]\n',
         encoding="utf-8",
     )
-
-
-def build_hearth(binary: Path, work: Path, output: Path) -> None:
-    source = work / "hearth"
-    target = source / "root/sbin/hearth"
-    target.parent.mkdir(parents=True)
-    shutil.copy2(binary, target)
-    services = source / "root/etc/meldra/services"
-    shutil.copytree(Path("init/services"), services)
-    write_manifest(
-        source / "KILN.toml", "hearth", "0.1.0",
-        "Meldra service supervisor and PID 1", ("busybox", "glibc")
-    )
-    build(source, output / "hearth-0.1.0.kiln")
-
-
-def build_kiln(work: Path, output: Path) -> None:
-    source = work / "kiln"
-    module = source / "root/usr/lib/meldra/kiln"
-    shutil.copytree(Path("kiln"), module, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    launcher = source / "root/usr/bin/kiln"
-    launcher.parent.mkdir(parents=True)
-    launcher.write_text(
-        "#!/bin/sh\n"
-        "export PYTHONPATH=/usr/lib/meldra${PYTHONPATH:+:$PYTHONPATH}\n"
-        "exec /usr/bin/python3 -m kiln \"$@\"\n",
-        encoding="utf-8",
-    )
-    launcher.chmod(0o755)
-    write_manifest(source / "KILN.toml", "kiln", "0.1.0", "Meldra package manager")
-    build(source, output / "kiln-0.1.0.kiln")
 
 
 def build_busybox(binary: Path, work: Path, output: Path) -> None:
@@ -88,20 +58,16 @@ def build_busybox(binary: Path, work: Path, output: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--hearth", required=True, type=Path)
-    parser.add_argument("--busybox", type=Path)
+    parser.add_argument("--busybox", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="meldra-packages-") as directory:
         work = Path(directory)
-        build_hearth(args.hearth, work, args.output)
-        build_kiln(work, args.output)
-        if args.busybox:
-            if not args.busybox.is_file():
-                parser.error(f"BusyBox not found: {args.busybox}")
-            build_busybox(args.busybox, work, args.output)
-    print(f"built core packages in {args.output}")
+        if not args.busybox.is_file():
+            parser.error(f"BusyBox not found: {args.busybox}")
+        build_busybox(args.busybox, work, args.output)
+    print(f"built busybox in {args.output}")
     return 0
 
 

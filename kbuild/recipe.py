@@ -31,6 +31,7 @@ class Recipe:
     license: str = ""
     homepage: str = ""
     url: str = ""                    # with {version} already filled in
+    paths: list[str] = field(default_factory=list)   # Meldra's own packages: folders of this repository
     sha256: str = ""
     system: str = "autotools"
     options: list[str] = field(default_factory=list)
@@ -74,7 +75,7 @@ def _text(table: dict, key: str, where: str, problems: list[str]) -> str:
 
 KNOWN = {
     "package": {"name", "version", "summary", "license", "homepage"},
-    "source": {"url", "sha256"},
+    "source": {"url", "sha256", "path"},
     "build": {"system", "options", "dependencies", "build-dependencies", "environment", "install-arguments",
               "subdirectory", "script", "post-install", "expect"},
 }
@@ -110,11 +111,24 @@ def load(path: Path) -> Recipe:
         problems.append("source.url must use https:// (or file:// for local tests)")
     if url and not re.fullmatch(r"[0-9a-f]{64}", sha256):
         problems.append("source.sha256 must be the archive's 64-digit SHA-256 (`kbuild new` fills it in)")
+    # Meldra's own packages build from folders of this repository instead of a download: path = "update" or a list.
+    raw_paths = source.get("path", [])
+    paths = [raw_paths] if isinstance(raw_paths, str) else raw_paths
+    if not isinstance(paths, list) or not all(isinstance(item, str) for item in paths):
+        problems.append("source.path must be a folder of this repository, or a list of them")
+        paths = []
+    for item in paths:
+        if not item or Path(item).is_absolute() or ".." in Path(item).parts:
+            problems.append(f"source.path: {item!r} must be a folder inside this repository, like update")
+        elif not (path.resolve().parents[2] / item).is_dir():
+            problems.append(f"source.path: {item}/ is not a folder of this repository")
+    if paths and url:
+        problems.append("source.path and source.url cannot both be set")
     script = _text(build, "script", "build", problems)
     if system == "script" and not script.strip():
         problems.append('build.system = "script" needs build.script')
-    if system != "script" and not url:
-        problems.append("source.url is needed unless the build is a script")
+    if system != "script" and not url and not paths:
+        problems.append("source.url (or source.path) is needed unless the build is a script")
     environment = build.get("environment", {})
     if not isinstance(environment, dict) or not all(isinstance(v, str) for v in environment.values()):
         problems.append("build.environment must be a table of strings")
@@ -124,7 +138,7 @@ def load(path: Path) -> Recipe:
         summary=_text(package, "summary", "package", problems),
         license=_text(package, "license", "package", problems),
         homepage=_text(package, "homepage", "package", problems),
-        url=url, sha256=sha256, system=system,
+        url=url, sha256=sha256, system=system, paths=list(paths),
         options=_strings(build, "options", "build", problems),
         dependencies=_strings(build, "dependencies", "build", problems),
         build_dependencies=_strings(build, "build-dependencies", "build", problems),

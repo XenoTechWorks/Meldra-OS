@@ -1,0 +1,29 @@
+# Kbuild recipe for CMake, so Kbuild's cmake recipes build on Meldra itself too. `kbuild build cmake` turns it into
+# cmake-4.5.2.kiln.
+
+[package]
+name = "cmake"
+version = "4.5.2"
+summary = "A cross-platform open-source make system"
+license = "BSD-3-Clause"
+homepage = "https://cmake.org/"
+
+[source]
+# The checksum matches cmake-4.5.2-SHA-256.txt published with the release.
+url = "https://github.com/Kitware/CMake/releases/download/v{version}/cmake-{version}.tar.gz"
+sha256 = "643d30d1e939eaf827a9a8c4f1ec3ff67c2f6df9f8b90dc523f2c37eb545a2a7"
+
+[build]
+system = "cmake"
+# Meldra's own libraries where it has them (curl with OpenSSL for https downloads, libarchive, the compressors);
+# CMake's bundled libuv, RHash, jsoncpp and cppdap for the rest. No curses or Qt dialogs, no documentation build.
+options = ["-DCMAKE_USE_SYSTEM_CURL=ON", "-DCMAKE_USE_SYSTEM_EXPAT=ON", "-DCMAKE_USE_SYSTEM_ZLIB=ON",
+           "-DCMAKE_USE_SYSTEM_ZSTD=ON", "-DCMAKE_USE_SYSTEM_LIBLZMA=ON", "-DCMAKE_USE_SYSTEM_BZIP2=ON",
+           "-DCMAKE_USE_SYSTEM_LIBARCHIVE=ON", "-DCMAKE_USE_SYSTEM_NGHTTP2=ON", "-DBUILD_CursesDialog=OFF",
+           "-DBUILD_QtDialog=OFF", "-DSPHINX_MAN=OFF", "-DBUILD_TESTING=OFF", "-DCMAKE_DOC_DIR=share/doc/cmake",
+           "-DCMAKE_DATA_DIR=share/cmake"]
+dependencies = ["glibc", "gcc-runtime", "curl", "openssl", "expat", "zlib", "zstd", "xz", "bzip2", "libarchive",
+                "nghttp2"]
+build-dependencies = []
+expect = ["usr/bin/cmake", "usr/bin/ctest", "usr/bin/cpack", "usr/share/cmake/Modules/FindPkgConfig.cmake"]
+post-install = "rm -rf usr/share/doc"

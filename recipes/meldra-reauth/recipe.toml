@@ -1,0 +1,25 @@
+# Kbuild recipe for meldra-reauth, one of Meldra's own packages: built from this repository (desktop/, init/).
+# `kbuild build meldra-reauth` turns it into meldra-reauth-0.1.0.kiln.
+
+[package]
+name = "meldra-reauth"
+version = "0.1.0"
+summary = "Checks the logged-in user's password for the lock screen and recovery mode"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+
+[source]
+path = ["desktop", "init"]
+
+[build]
+system = "script"
+dependencies = ["linux-pam"]
+build-dependencies = []
+expect = ["usr/libexec/meldra/meldra-reauth"]
+script = """
+$CC $CFLAGS -std=gnu11 -Wall -Wextra -Werror -o meldra-reauth "$SRC/desktop/meldra-reauth.c" -lpam
+install -Dm755 meldra-reauth "$DESTDIR/usr/libexec/meldra/meldra-reauth"
+for name in meldra-unlock meldra-unlock-fingerprint; do
+    install -Dm644 "$SRC/init/pam.d/$name" "$DESTDIR/etc/pam.d/$name"
+done
+"""

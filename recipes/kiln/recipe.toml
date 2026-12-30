@@ -1,0 +1,29 @@
+# Kbuild recipe for kiln, one of Meldra's own packages: built from this repository (kiln/).
+# `kbuild build kiln` turns it into kiln-0.1.0.kiln.
+
+[package]
+name = "kiln"
+version = "0.1.0"
+summary = "Meldra's package manager, with system states and rollback"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS/tree/main/kiln"
+
+[source]
+path = ["kiln"]
+
+[build]
+system = "script"
+dependencies = ["python"]
+build-dependencies = []
+expect = ["usr/bin/kiln", "usr/lib/meldra/kiln/__main__.py"]
+script = """
+install -dm755 "$DESTDIR/usr/lib/meldra"
+cp -r "$SRC/kiln" "$DESTDIR/usr/lib/meldra/kiln"
+install -dm755 "$DESTDIR/usr/bin"
+cat > "$DESTDIR/usr/bin/kiln" <<'LAUNCHER'
+#!/bin/sh
+export PYTHONPATH=/usr/lib/meldra${PYTHONPATH:+:$PYTHONPATH}
+exec /usr/bin/python3 -m kiln "$@"
+LAUNCHER
+chmod 755 "$DESTDIR/usr/bin/kiln"
+"""

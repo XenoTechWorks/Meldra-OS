@@ -164,9 +164,12 @@ def start(args: argparse.Namespace) -> int:
         if not UEFI_VARS.exists():
             if args.secure_boot:
                 # Microsoft's KEK and db (Windows and third-party UEFI CAs, 2011 and 2023), Secure Boot enforcing.
+                # --trust-meldra: Meldra's key already in shim's MOK list, as after enrolling it in MokManager.
+                trust = (["--add-mok", "8a3b5a1e-6c2d-4c8f-9a51-6d656c647261", "keys/meldra-secureboot.crt"]
+                         if args.trust_meldra else [])
                 subprocess.run([str(VIRT_FW_VARS), "--input", uefi_vars_template, "--output", str(UEFI_VARS),
                                 "--enroll-microsoft", "--microsoft-db", "all", "--microsoft-kek", "all",
-                                "--secure-boot"], check=True, capture_output=True)
+                                "--secure-boot", *trust], check=True, capture_output=True)
             else:
                 # A fresh copy of the variable-store template (QEMU's i386 one serves x86_64 too).
                 on_host(f"cp {shlex.quote(uefi_vars_template)} {shlex.quote(str(UEFI_VARS.resolve()))}", check=True)
@@ -367,6 +370,8 @@ def main() -> int:
     s.add_argument("--secure-boot", action="store_true",
                    help="UEFI with Secure Boot enforcing and Microsoft's keys, like a PC sold with Windows "
                         "(delete build/vm/uefi-vars.fd when switching to or from it)")
+    s.add_argument("--trust-meldra", action="store_true",
+                   help="with --secure-boot: start with Meldra's key enrolled in shim's MOK list (as after MokManager)")
     s.add_argument("--boot-disk", action="store_true", help="boot the --disk itself through UEFI (no -kernel)")
     s.add_argument("--no-initrd", action="store_true", help="boot -kernel without an initramfs (root from --disk)")
     s.add_argument("--iso", help="boot this ISO from a virtual CD (through its bootloader) instead of -kernel/-initrd")

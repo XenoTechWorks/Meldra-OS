@@ -1,0 +1,21 @@
+# Kbuild recipe for meldra-hwreport, one of Meldra's own packages: built from this repository (hwreport/).
+# `kbuild build meldra-hwreport` turns it into meldra-hwreport-0.1.0.kiln.
+
+[package]
+name = "meldra-hwreport"
+version = "0.1.0"
+summary = "A text report of what works on this computer, for hardware testing"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS/tree/main/hwreport"
+
+[source]
+path = ["hwreport"]
+
+[build]
+system = "script"
+dependencies = ["python"]
+build-dependencies = []
+expect = ["usr/bin/meldra-hwreport"]
+script = """
+install -Dm755 "$SRC/hwreport/meldra-hwreport" "$DESTDIR/usr/bin/meldra-hwreport"
+"""

@@ -180,9 +180,30 @@ def updates_changes(root: Path, configuration: Configuration) -> list[Change]:
     return [Change("updates.repository", current or "(none)", wanted, apply)]
 
 
+def automatic_check(text: str) -> bool:
+    match = re.search(r"^\s*automatic-check\s*=\s*(\S+)", text, re.MULTILINE)
+    return not match or match.group(1).lower() not in ("no", "false", "off", "0")
+
+
+def automatic_check_changes(root: Path, configuration: Configuration) -> list[Change]:
+    # cron runs `meldra-update check --automatic` (/etc/cron.d/meldra-update), which reads this from update.conf.
+    wanted = configuration["updates.automatic-check"]
+    file = root / "etc/meldra/update.conf"
+    current = automatic_check(read(file))
+    if current == wanted:
+        return []
+
+    def apply() -> None:
+        lines = [line for line in read(file).splitlines() if not re.match(r"^\s*automatic-check\s*=", line)]
+        write(file, "\n".join(lines + [f"automatic-check = {'yes' if wanted else 'no'}"]) + "\n")
+
+    return [Change("updates.automatic-check", "on" if current else "off", "on" if wanted else "off", apply)]
+
+
 def changes(root: Path, configuration: Configuration) -> list[Change]:
     found = []
-    for finder in (hostname_changes, timezone_changes, keyboard_changes, service_changes, updates_changes):
+    for finder in (hostname_changes, timezone_changes, keyboard_changes, service_changes, updates_changes,
+                   automatic_check_changes):
         found += finder(root, configuration)
     return found
 
@@ -200,4 +221,6 @@ def current_values(root: Path) -> dict[str, object]:
     match = re.search(r"^\s*url\s*=\s*(\S+)", read(root / "etc/meldra/update.conf"), re.MULTILINE)
     if match:
         values["updates.repository"] = match.group(1).rstrip("/") + "/"
+    if (root / "etc/meldra/update.conf").is_file():
+        values["updates.automatic-check"] = automatic_check(read(root / "etc/meldra/update.conf"))
     return values

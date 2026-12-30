@@ -548,6 +548,15 @@ def build(recipe: Recipe, settings: Settings) -> Path:
             archive = fetch_source(recipe, settings)
             step(f"unpacking {archive.name.split('--', 1)[-1]}")
             source = unpack(archive, work / "source")
+        elif recipe.paths:
+            # Meldra's own packages: copies of the folders of this repository the recipe names, each under its own
+            # name ($SRC/update, $SRC/keys...), so the build reads only what the recipe declares.
+            step(f"copying {', '.join(item + '/' for item in recipe.paths)} from this repository")
+            tree = recipe.path.resolve().parents[2]
+            source.mkdir()
+            for item in recipe.paths:
+                shutil.copytree(tree / item, source / item, symlinks=True,
+                                ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         else:
             source.mkdir()
         for patch in recipe.patches:

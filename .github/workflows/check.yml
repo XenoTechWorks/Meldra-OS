@@ -26,6 +26,7 @@ jobs:
             tools/install_smoke.py \
             tools/install_storage_smoke.py \
             tools/install_gui_smoke.py \
+            tools/atspi_driver.py \
             tools/meldra_vm.py
           sh -n installer/meldra-install.sh init/crypt-root-init.sh
           git diff --check

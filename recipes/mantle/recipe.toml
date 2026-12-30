@@ -1,0 +1,34 @@
+# Kbuild recipe for mantle, one of Meldra's own packages: built from this repository (mantle/, init/).
+# `kbuild build mantle` turns it into mantle-0.1.0.kiln.
+
+[package]
+name = "mantle"
+version = "0.1.0"
+summary = "Meldra's declarative system configuration (/etc/meldra/system.toml) and recovery mode"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS/tree/main/mantle"
+
+[source]
+path = ["mantle", "init"]
+
+[build]
+system = "script"
+dependencies = ["python", "kiln", "meldra-reauth", "busybox"]
+build-dependencies = []
+expect = ["usr/bin/mantle", "usr/libexec/meldra/meldra-recovery", "usr/lib/meldra/mantle/__main__.py"]
+script = """
+install -dm755 "$DESTDIR/usr/lib/meldra" "$DESTDIR/usr/bin" "$DESTDIR/usr/libexec/meldra"
+cp -r "$SRC/mantle" "$DESTDIR/usr/lib/meldra/mantle"
+launcher() {
+    printf '#!/bin/sh\nexport PYTHONPATH=/usr/lib/meldra${PYTHONPATH:+:$PYTHONPATH}\nexec /usr/bin/python3 -m %s "$@"\n' "$2" > "$DESTDIR/$1"
+    chmod 755 "$DESTDIR/$1"
+}
+launcher usr/bin/mantle mantle
+launcher usr/libexec/meldra/meldra-recovery mantle.recovery
+install -Dm644 "$SRC/init/mantle/96-mantle-boot-ok.service" "$DESTDIR/etc/meldra/services/96-mantle-boot-ok.service"
+install -Dm644 "$SRC/init/mantle/90-recovery.service" "$DESTDIR/etc/meldra/recovery/90-recovery.service"
+# Recovery mode starts the normal services needed to repair the system, linked so they stay what a normal start runs.
+for service in 01-devpts 02-tmp 03-hostname 03-swap 10-udev 11-udev-trigger; do
+    ln -s "../services/$service.service" "$DESTDIR/etc/meldra/recovery/$service.service"
+done
+"""

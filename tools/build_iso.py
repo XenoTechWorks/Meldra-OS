@@ -159,7 +159,9 @@ def live_tree(rootfs: Path, tree: Path) -> str:
     squashfs = live / "root.sfs"
     subprocess.run([str(ensure_mksquashfs()), str(rootfs), str(squashfs), "-comp", "zstd",
                     "-Xcompression-level", "15", "-b", "1M", "-all-root", "-no-progress", "-quiet",
-                    "-mkfs-time", "0", "-all-time", "0", "-e", "init"], check=True)
+                    "-mkfs-time", "0", "-all-time", "0", "-e", "init",
+                    # mksquashfs uses every CPU thread otherwise; builds keep to MELDRA_JOBS (heat and memory).
+                    "-processors", os.environ.get("MELDRA_JOBS", "3")], check=True)
     image_id = hashlib.sha256(squashfs.read_bytes()).hexdigest()[:32]
     (live / "meldra-live.id").write_text(image_id + "\n", encoding="utf-8")
     return image_id

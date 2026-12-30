@@ -1,0 +1,34 @@
+# Kbuild recipe for libva-utils, imported from Arch Linux's libva-utils 2.24.0-1
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libva-utils). `kbuild build libva-utils` builds it
+# from source against Meldra's libraries; `kbuild outdated` reports when Arch has a newer release.
+
+[package]
+name = "libva-utils"
+version = "2.24.0"
+summary = "Intel VA-API Media Applications and Scripts for libva"
+license = "MIT"
+homepage = "https://github.com/intel/libva-utils"
+
+[source]
+url = "https://github.com/intel/libva-utils/archive/{version}/libva-utils-{version}.tar.gz"
+sha256 = "bf959a1ced3cde8176a7ff50ad358ee98e93301ac068581a8b2617c5b83afcb3"
+# The checksum matches the SHA256 checksum in Arch's PKGBUILD.
+
+[build]
+# meson, cmake, autotools, make or script.
+system = "meson"
+
+# Extra options for the build system.
+options = ["-Ddrm=true", "-Dx11=false", "-Dwayland=false"]
+
+# Packages needed to run it (Arch's depends that Meldra has).
+dependencies = ["glibc", "libva", "libdrm"]
+
+# Packages needed only while building (Arch's makedepends that are Meldra libraries).
+build-dependencies = ["libdrm"]
+
+# Programs Arch's package contains; the build fails if one is missing.
+expect = ["usr/bin/vainfo", "usr/bin/av1encode", "usr/bin/avcenc", "usr/bin/avcstreamoutdemo", "usr/bin/h264encode", "usr/bin/hevcencode", "usr/bin/jpegenc"]
+
+# Shell run after installing, in the package directory $DESTDIR.
+post-install = ""
