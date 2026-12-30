@@ -81,7 +81,7 @@ What people reach for in the first hour, on every desktop. Checked on the GNOME 
   (power-profiles-daemon, `balanced` by default). No VPN connection tried yet.
 - [x] A C compiler: gcc 15.2.0 (C and C++) and binutils 2.47 as packages, not on the images; glibc's headers stay
   on them. Installed into the GNOME image's root, it compiled and ran C (with libm) and threaded C++, and make ran.
-  - [ ] Publish gcc and the other new packages in the update repository, so `sudo kiln -S gcc` finds them.
+  - [x] Published with the other new packages in the update repository (index 9, 432 packages, 2026-12-30).
 - [ ] 32-bit libraries for Steam and Wine: needs an i686 build of glibc, Mesa and their dependencies.
 
 ### M1 — Accessibility, website, login, boot output
