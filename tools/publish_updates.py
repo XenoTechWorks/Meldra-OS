@@ -10,7 +10,7 @@
     publish_updates.py build [--packages build/packages] [--output build/updates] [--channel stable]
         Write OUTPUT/index.json (the newest .kiln of each package, with its version, SHA-256, size and
         dependencies, and a serial one above the previous index in OUTPUT), sign it as OUTPUT/index.json.sig, and
-        copy the packages beside it. Upload the whole directory to the address in /etc/meldra/update.conf.
+        copy the packages beside it, with repology.json (tools/repology_feed.py). Upload the whole directory to the address in /etc/meldra/update.conf.
 
     publish_updates.py upload [--output build/updates] [--release updates]
         Upload OUTPUT to a GitHub release of this repository with gh (packages already there are skipped; the
@@ -33,6 +33,7 @@ import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tools.assemble_gnome_rootfs import newest_packages  # noqa: E402
+from tools import repology_feed  # noqa: E402
 
 KEY = Path.home() / ".config/meldra/update-signing-key.pem"
 PUBLIC = Path("keys/meldra-update.pub")
@@ -104,10 +105,12 @@ def build_repository(args: argparse.Namespace) -> int:
                     "-sigfile", str(signature)], check=True, stdout=subprocess.DEVNULL)
     staged.replace(args.output / "index.json")
     signature.replace(args.output / "index.json.sig")
-    wanted = {entry["file"] for entry in packages.values()} | {"index.json", "index.json.sig"}
+    wanted = {entry["file"] for entry in packages.values()} | {"index.json", "index.json.sig", "repology.json"}
     for stale in args.output.glob("*.kiln"):
         if stale.name not in wanted:
             stale.unlink()
+    # The same list for Repology (repology.org), which compares versions across distributions.
+    repology_feed.write(args.output / "index.json", args.output / "repology.json")
     total = sum(entry["size"] for entry in packages.values())
     print(f"index {serial}: {len(packages)} packages, {total / 1e9:.2f} GB, signed -> {args.output}")
     return 0
@@ -136,6 +139,9 @@ def upload(args: argparse.Namespace) -> int:
                            check=True)
     subprocess.run(["gh", "release", "upload", args.release, "--clobber", str(args.output / "index.json.sig"),
                     str(args.output / "index.json")], check=True)
+    if (args.output / "repology.json").is_file():
+        subprocess.run(["gh", "release", "upload", args.release, "--clobber", str(args.output / "repology.json")],
+                       check=True)
     print(f"uploaded index {index['serial']} to release {args.release}")
     return 0
 

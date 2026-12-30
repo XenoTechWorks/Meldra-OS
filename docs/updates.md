@@ -73,6 +73,24 @@ python3 tools/publish_updates.py upload    # to this project's GitHub release "u
 gives the index the next serial. `upload` sends packages that are missing or whose SHA-256 differs from the
 signed index, then the index and signature.
 
+### Repology
+
+`build` also writes `repology.json` (`tools/repology_feed.py`), which `upload` publishes beside the index, at
+<https://github.com/XenoTechWorks/Meldra-OS/releases/download/updates/repology.json>. It lists every package with
+its upstream name and version, summary, licence, homepage, source download and a link to its recipe at the
+published commit, the fields [Repology](https://repology.org/docs/requirements) asks for. Kbuild recipes give their
+own summary, licence and homepage; `package-metadata.toml` covers the packages the Python build scripts make, and
+records where Meldra differs from upstream:
+
+- `upstream-version`: Kbuild imports versions from Arch, whose `3.8_a` is tmux's `3.8a`.
+- `repology-name`: Kiln, Hearth and Mantle are `meldra-kiln`, `meldra-hearth` and `meldra-mantle`, so Repology
+  does not merge them with unrelated projects of the same name.
+- `source`: the package a split package comes from (`linux-modules` from `linux`, `gcc-runtime` from `gcc`).
+
+A new package from a Python build script needs an entry there: `repology_feed.py` exits non-zero when one lacks a
+summary or homepage. To be listed, open an issue at <https://github.com/repology/repology-updater> asking for the
+feed to be added.
+
 Losing the private key means installed systems can no longer be updated until they get a new public key by other
 means (a new image). Never commit it: `*.pem` is in `.gitignore`.
 

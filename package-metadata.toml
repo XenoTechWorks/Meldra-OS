@@ -1,0 +1,1731 @@
+# Upstream facts about each package, for the Repology feed (tools/repology_feed.py).
+# Kbuild recipes carry their own [package] summary, license and homepage; this file covers the packages the
+# Python build scripts make. Seeded from Arch Linux's package database on 2026-12-30, then reviewed.
+# upstream-version: the version as upstream writes it, where Meldra's differs (Kiln versions take no '-').
+# source: the package this one is split from (Repology groups them).
+# repology-name: the name Meldra's feed uses, where ours clashes with an unrelated project.
+
+[accountsservice]
+summary = "D-Bus interface for user account query and manipulation"
+license = "GPL-3.0-or-later"
+homepage = "https://gitlab.freedesktop.org/accountsservice/accountsservice"
+
+[adwaita-fonts]
+summary = "The typefaces for GNOME"
+license = "OFL-1.1"
+homepage = "https://gitlab.gnome.org/GNOME/adwaita-fonts"
+
+[adwaita-icon-theme]
+summary = "GNOME standard icons"
+license = "CC-BY-SA-3.0 OR LGPL-3.0-only"
+homepage = "https://gitlab.gnome.org/GNOME/adwaita-icon-theme"
+
+[alsa-lib]
+summary = "An alternative implementation of Linux sound support"
+license = "LGPL-2.1-or-later"
+homepage = "https://www.alsa-project.org"
+
+[appstream]
+summary = "Provides a standard for creating app stores across distributions"
+license = "LGPL-2.1-or-later"
+homepage = "https://distributions.freedesktop.org/wiki/AppStream"
+
+[at-spi2-core]
+summary = "Protocol definitions and daemon for D-Bus at-spi"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/at-spi2-core"
+
+[baobab]
+summary = "A graphical directory tree analyzer"
+license = "GPL-2.0-or-later"
+homepage = "https://apps.gnome.org/Baobab"
+
+[bash]
+summary = "The GNU Bourne Again shell"
+license = "GPL-3.0-or-later"
+homepage = "https://www.gnu.org/software/bash/bash.html"
+
+[binutils]
+summary = "A set of programs to assemble and manipulate binary and object files"
+license = "FSFAP AND GFDL-1.3 AND GPL-2.0-or-later AND GPL-3.0-or-later AND LGPL-2.0-or-later AND LGPL-3.0-or-later"
+homepage = "https://www.gnu.org/software/binutils/"
+
+[bluez]
+summary = "Daemons for the bluetooth protocol stack"
+license = "GPL-2.0-only"
+homepage = "http://www.bluez.org/"
+
+[brotli]
+summary = "Generic-purpose lossless compression algorithm"
+license = "MIT"
+homepage = "https://github.com/google/brotli"
+
+[bubblewrap]
+summary = "Unprivileged sandboxing tool"
+license = "LGPL-2.1-or-later"
+homepage = "https://github.com/containers/bubblewrap"
+
+[budgie-backgrounds]
+summary = "The default background set for the Budgie Desktop"
+license = "CC0-1.0"
+homepage = "https://github.com/BuddiesOfBudgie/budgie-backgrounds"
+
+[budgie-control-center]
+summary = "Budgie's main interface to configure various aspects of the system"
+license = "GPL-2.0-or-later"
+homepage = "https://github.com/BuddiesOfBudgie/budgie-control-center"
+
+[budgie-desktop]
+summary = "A familiar, modern desktop environment"
+license = "GPL-2.0-or-later AND LGPL-2.1-or-later"
+homepage = "https://github.com/BuddiesOfBudgie/budgie-desktop"
+
+[budgie-desktop-view]
+summary = "Desktop icons implementation for the Budgie Desktop"
+license = "Apache-2.0"
+homepage = "https://github.com/BuddiesOfBudgie/budgie-desktop-view"
+
+[budgie-session]
+summary = "The Budgie Desktop session handler"
+license = "GPL-2.0-or-later"
+homepage = "https://github.com/BuddiesOfBudgie/budgie-session"
+
+[busybox]
+summary = "Utilities for rescue and embedded systems"
+license = "GPL-2.0-only"
+homepage = "https://www.busybox.net"
+
+[ca-certificates]
+summary = "Common CA certificates - default providers"
+license = "GPL-2.0-or-later"
+homepage = "https://src.fedoraproject.org/rpms/ca-certificates"
+
+[cage]
+summary = "A kiosk compositor for Wayland"
+license = "MIT"
+homepage = "https://www.hjdskes.nl/projects/cage/"
+
+[cairo]
+summary = "2D graphics library with support for multiple output devices"
+license = "LGPL-2.1-only OR MPL-1.1"
+homepage = "https://cairographics.org/"
+
+[catch2]
+summary = "Modern, C++-native, header-only, test framework for unit-tests, TDD and BDD"
+license = "BSL-1.0"
+homepage = "https://github.com/catchorg/catch2"
+
+[colord]
+summary = "System daemon for managing color devices"
+license = "GPL-2.0-or-later"
+homepage = "https://www.freedesktop.org/software/colord/"
+
+[colord-gtk]
+summary = "Additional GTK3 support code for colord"
+license = "LGPL-2.1-or-later"
+homepage = "https://www.freedesktop.org/software/colord/"
+
+[coreutils]
+summary = "The basic file, shell and text manipulation utilities of the GNU operating system"
+license = "GFDL-1.3-or-later AND GPL-3.0-or-later"
+homepage = "https://www.gnu.org/software/coreutils/"
+
+[cosmic-app-library]
+summary = "Cosmic App Library"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-applibrary"
+
+[cosmic-applets]
+summary = "Applets for COSMIC Panel"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-applets"
+
+[cosmic-bg]
+summary = "COSMIC session service which applies backgrounds to displays"
+license = "MPL-2.0"
+homepage = "https://github.com/pop-os/cosmic-bg"
+
+[cosmic-comp]
+summary = "Compositor for the COSMIC desktop environment"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-comp"
+
+[cosmic-edit]
+summary = "Text editor for the COSMIC desktop"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-edit"
+
+[cosmic-files]
+summary = "File manager for the COSMIC desktop environment"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-files"
+
+[cosmic-icons]
+summary = "Cosmic icon theme"
+license = "CC-BY-SA-4.0"
+homepage = "https://github.com/pop-os/cosmic-icons"
+
+[cosmic-idle]
+summary = "Cosmic idle daemon"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-idle"
+
+[cosmic-launcher]
+summary = "Layer Shell frontend for Pop Launcher"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-launcher"
+
+[cosmic-notifications]
+summary = "Layer Shell notifications daemon which integrates with COSMIC"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-notifications"
+
+[cosmic-osd]
+summary = "COSMIC On-Screen Display"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-osd"
+
+[cosmic-panel]
+summary = "XDG Shell Wrapper Panel for Cosmic"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-panel"
+
+[cosmic-randr]
+summary = "Library and utility for displaying and configuring Wayland outputs"
+license = "MPL-2.0"
+homepage = "https://github.com/pop-os/cosmic-randr"
+
+[cosmic-screenshot]
+summary = "Utility for capturing screenshots via XDG Desktop Portal"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-screenshot"
+
+[cosmic-session]
+summary = "Session manager for the COSMIC desktop environment"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-session"
+
+[cosmic-settings]
+summary = "The settings application for the COSMIC desktop environment"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-settings"
+
+[cosmic-settings-daemon]
+summary = "Cosmic settings daemon"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-settings-daemon"
+
+[cosmic-term]
+summary = "Cosmic Terminal Emulator"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-term"
+
+[cosmic-wallpapers]
+summary = "Wallpapers for the COSMIC Desktop Environment"
+license = "LicenseRef-unknown"
+homepage = "https://github.com/pop-os/cosmic-wallpapers"
+
+[cosmic-workspaces-epoch]
+summary = "Cosmic workspaces"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/cosmic-workspaces-epoch"
+
+[cracklib]
+summary = "Password Checking Library"
+license = "GPL-2.0-or-later"
+homepage = "https://github.com/cracklib/cracklib"
+
+[cryptsetup]
+summary = "Userspace setup tool for transparent encryption of block devices using dm-crypt"
+license = "GPL-2.0-or-later"
+homepage = "https://gitlab.com/cryptsetup/cryptsetup/"
+
+[cups]
+summary = "OpenPrinting CUPS - daemon package"
+license = "Apache-2.0 WITH LLVM-exception AND BSD-3-Clause AND Zlib AND BSD-2-Clause"
+homepage = "https://openprinting.github.io/cups/"
+
+[curl]
+summary = "command line tool and library for transferring data with URLs"
+license = "curl"
+homepage = "https://curl.se/"
+
+[dasbus]
+summary = "DBus library in Python 3"
+license = "LGPL-2.1-only"
+homepage = "https://github.com/rhinstaller/dasbus"
+
+[dav1d]
+summary = "AV1 cross-platform decoder focused on speed and correctness"
+license = "BSD-2-Clause"
+homepage = "https://code.videolan.org/videolan/dav1d"
+
+[dbus]
+summary = "Freedesktop.org message bus system"
+license = "AFL-2.1 OR GPL-2.0-or-later"
+homepage = "https://www.freedesktop.org/wiki/Software/dbus/"
+
+[dbus-python]
+summary = "Python bindings for D-Bus"
+license = "MIT"
+homepage = "https://www.freedesktop.org/wiki/Software/dbus/"
+
+[dconf]
+summary = "Configuration database system"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/dconf"
+
+[decibels]
+summary = "Audio player for GNOME"
+license = "GPL-3.0-or-later"
+homepage = "https://apps.gnome.org/Decibels/"
+
+[dejavu-fonts]
+summary = "Font family based on the Bitstream Vera Fonts with a wider range of characters"
+license = "Bitstream-Vera"
+homepage = "https://dejavu-fonts.github.io"
+
+[diffutils]
+summary = "Utility programs used for creating patch files"
+license = "GPL-3.0-or-later"
+homepage = "https://www.gnu.org/software/diffutils"
+
+[dosfstools]
+summary = "DOS filesystem utilities"
+license = "GPL-3.0-or-later"
+homepage = "https://github.com/dosfstools/dosfstools"
+
+[dotconf]
+summary = "A C library for parsing configuration files"
+license = "LGPL-2.1-only"
+homepage = "https://github.com/williamh/dotconf"
+
+[duktape]
+summary = "Embeddable Javascript engine"
+license = "MIT"
+homepage = "https://duktape.org/"
+
+[e2fsprogs]
+summary = "Ext2/3/4 filesystem utilities"
+license = "GPL AND LGPL AND MIT"
+homepage = "http://e2fsprogs.sourceforge.net"
+
+[editorconfig]
+summary = "EditorConfig core code written in C (for use by plugins supporting EditorConfig parsing)"
+license = "BSD-3-Clause"
+homepage = "https://github.com/editorconfig/editorconfig-core-c"
+
+[efibootmgr]
+summary = "Linux user-space application to modify the EFI Boot Manager"
+license = "GPL-2.0-or-later"
+homepage = "https://github.com/rhboot/efibootmgr"
+
+[efivar]
+summary = "Tools and libraries to work with EFI variables"
+license = "LGPL-2.1-or-later"
+homepage = "https://github.com/rhboot/efivar"
+
+[elfutils]
+summary = "Handle ELF object files and DWARF debugging information (utilities)"
+license = "GPL-3.0-or-later"
+homepage = "https://sourceware.org/elfutils/"
+
+[elogind]
+summary = "The systemd project's logind, extracted as a standalone daemon"
+license = "LGPL-2.1-or-later"
+homepage = "https://github.com/elogind/elogind"
+
+[espeak-ng]
+summary = "Multi-lingual software speech synthesizer"
+license = "GPL-3.0-or-later"
+homepage = "https://github.com/espeak-ng/espeak-ng"
+
+[eudev]
+summary = "A fork of systemd-udev without systemd"
+license = "GPL-2.0-or-later"
+homepage = "https://github.com/eudev-project/eudev"
+
+[evolution-data-server]
+summary = "Unified contacts, tasks and calendar backend"
+license = "LGPL-2.0-only AND LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/evolution/-/wikis/home"
+
+[exiv2]
+summary = "Exif, Iptc and XMP metadata manipulation library and tools"
+license = "GPL-2.0-or-later"
+homepage = "https://exiv2.org"
+
+[expat]
+summary = "An XML parser library"
+license = "MIT"
+homepage = "https://libexpat.github.io/"
+
+[fastfetch]
+summary = "A feature-rich and performance oriented neofetch like system information tool"
+license = "MIT"
+homepage = "https://github.com/fastfetch-cli/fastfetch"
+
+[fcft]
+summary = "Simple library for font loading and glyph rasterization"
+license = "MIT"
+homepage = "https://codeberg.org/dnkl/fcft"
+
+[ffmpeg]
+summary = "Complete solution to record, convert and stream audio and video"
+license = "GPL-3.0-only"
+homepage = "https://ffmpeg.org"
+
+[file-roller]
+summary = "Create and modify archives"
+license = "GPL-2.0-or-later"
+homepage = "https://wiki.gnome.org/Apps/FileRoller"
+
+[findutils]
+summary = "GNU utilities to locate files"
+license = "GPL-3.0-or-later"
+homepage = "https://www.gnu.org/software/findutils/"
+
+[firefox]
+summary = "Fast, Private & Safe Web Browser"
+license = "MPL-2.0"
+homepage = "https://www.firefox.com/"
+
+[fontconfig]
+summary = "Library for configuring and customizing font access"
+license = "HPND AND Unicode-DFS-2016"
+homepage = "https://www.freedesktop.org/wiki/Software/fontconfig/"
+
+[foot]
+summary = "Fast, lightweight, and minimalistic Wayland terminal emulator"
+license = "MIT"
+homepage = "https://codeberg.org/dnkl/foot"
+
+[freetype]
+summary = "Font rasterization library"
+license = "FTL OR GPL-2.0-or-later"
+homepage = "https://www.freetype.org/"
+
+[fribidi]
+summary = "A Free Implementation of the Unicode Bidirectional Algorithm"
+license = "LGPL-2.1-or-later"
+homepage = "https://github.com/fribidi/fribidi"
+
+[fuse3]
+summary = "Interface for userspace programs to export a filesystem to the Linux kernel"
+license = "GPL-2.0-only AND LGPL-2.1-only"
+homepage = "https://github.com/libfuse/libfuse"
+
+[gammastep]
+summary = "Adjust the color temperature of your screen according to your surroundings."
+license = "GPL-3.0-or-later"
+homepage = "https://gitlab.com/chinstrap/gammastep"
+
+[gawk]
+summary = "GNU version of awk"
+license = "GPL-3.0-or-later"
+homepage = "https://www.gnu.org/software/gawk/"
+
+[gcc]
+summary = "The GNU Compiler Collection - C and C++ frontends"
+license = "GFDL-1.3-or-later AND GPL-3.0-or-later WITH GCC-exception-3.1"
+homepage = "https://gcc.gnu.org"
+
+[gcc-runtime]
+source = "gcc"
+summary = "Runtime libraries shipped by GCC"
+license = "GFDL-1.3-or-later AND GPL-3.0-or-later WITH GCC-exception-3.1"
+homepage = "https://gcc.gnu.org"
+
+[gcr]
+summary = "A library for bits of crypto UI and parsing"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/gcr"
+
+[gcr3]
+summary = "A library for bits of crypto UI and parsing"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/gcr"
+
+[gdk-pixbuf]
+summary = "An image loading library"
+license = "LGPL-2.0-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/gdk-pixbuf"
+
+[gdm]
+summary = "Display manager and login screen"
+license = "GPL-2.0-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/gdm"
+
+[geoclue]
+summary = "Modular geoinformation service built on the D-Bus messaging system"
+license = "GPL-2.0-or-later AND LGPL-2.1-or-later"
+homepage = "https://gitlab.freedesktop.org/geoclue/geoclue/-/wikis/home"
+
+[geocode-glib]
+summary = "Helper library for geocoding services"
+license = "LGPL-2.0-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/geocode-glib"
+
+[gexiv2]
+summary = "GObject-based wrapper around the Exiv2 library"
+license = "GPL-2.0-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/gexiv2"
+
+[gi-typelibs]
+summary = "Introspection system for GObject-based libraries - runtime"
+license = "GPL-2.0-or-later AND LGPL-2.0-or-later"
+homepage = "https://wiki.gnome.org/Projects/GObjectIntrospection"
+
+[gjs]
+summary = "Javascript Bindings for GNOME"
+license = "LGPL-2.0-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/gjs"
+
+[glib]
+summary = "Low level core library"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/glib"
+
+[glibc]
+summary = "GNU C Library"
+license = "GPL-2.0-or-later AND LGPL-2.1-or-later"
+homepage = "https://www.gnu.org/software/libc"
+
+[glycin]
+summary = "Sandboxed and extendable image decoding"
+license = "MPL-2.0 OR LGPL-2.1-or-later"
+homepage = "https://gnome.pages.gitlab.gnome.org/glycin/"
+
+[gmp]
+summary = "A free library for arbitrary precision arithmetic"
+license = "GPL-2.0-or-later AND LGPL-3.0-or-later"
+homepage = "https://gmplib.org/"
+
+[gnome-autoar]
+summary = "Automatic archives creating and extracting library"
+license = "LGPL-2.1-or-later"
+homepage = "https://gnome.pages.gitlab.gnome.org/gnome-autoar/"
+
+[gnome-backgrounds]
+summary = "Background images and data for GNOME"
+license = "CC-BY-SA-3.0"
+homepage = "https://gitlab.gnome.org/GNOME/gnome-backgrounds"
+
+[gnome-bluetooth]
+summary = "GNOME Bluetooth Subsystem"
+license = "LGPL-2.1-or-later"
+homepage = "https://wiki.gnome.org/Projects/GnomeBluetooth"
+
+[gnome-calculator]
+summary = "GNOME Scientific calculator"
+license = "GPL-3.0-or-later"
+homepage = "https://apps.gnome.org/Calculator"
+
+[gnome-calendar]
+summary = "Simple and beautiful calendar application designed to perfectly fit the GNOME desktop"
+license = "GPL-3.0-or-later"
+homepage = "https://apps.gnome.org/Calendar"
+
+[gnome-classic-favorites]
+summary = "Meldra's default favourite apps for the GNOME session"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+meldra = true
+
+[gnome-console]
+summary = "A simple user-friendly terminal emulator for the GNOME desktop"
+license = "GPL-3.0-or-later"
+homepage = "https://apps.gnome.org/Console/"
+
+[gnome-control-center]
+summary = "GNOME's main interface to configure various aspects of the desktop"
+license = "GPL-2.0-or-later"
+homepage = "https://apps.gnome.org/Settings/"
+
+[gnome-desktop]
+summary = "Provides API shared by several apps on the GNOME desktop using GTK 3"
+license = "GPL-2.0-or-later AND LGPL-2.0-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/gnome-desktop"
+
+[gnome-disk-utility]
+summary = "Disk Management Utility for GNOME"
+license = "GPL-2.0-or-later"
+homepage = "https://apps.gnome.org/DiskUtility/"
+
+[gnome-online-accounts]
+summary = "Single sign-on framework for GNOME"
+license = "LGPL-2.0-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/gnome-online-accounts/-/wikis/home"
+
+[gnome-settings-daemon]
+summary = "GNOME Settings Daemon"
+license = "GPL-2.0-or-later AND LGPL-2.0-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/gnome-settings-daemon"
+
+[gnome-shell]
+summary = "Next generation desktop shell"
+license = "GPL-3.0-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/gnome-shell"
+
+[gnome-software]
+summary = "Allows you to find and install new apps"
+license = "GPL-2.0-or-later"
+homepage = "https://apps.gnome.org/Software"
+
+[gnome-system-monitor]
+summary = "View current processes and monitor system state"
+license = "GPL-2.0-or-later"
+homepage = "https://apps.gnome.org/SystemMonitor"
+
+[gnome-text-editor]
+summary = "A simple text editor for the GNOME desktop"
+license = "GPL-3.0-or-later"
+homepage = "https://apps.gnome.org/TextEditor/"
+
+[gnutls]
+summary = "A library which provides a secure layer over a reliable transport layer"
+license = "GPL-3.0-or-later AND LGPL-2.1-or-later"
+homepage = "https://www.gnutls.org/"
+
+[graphene]
+summary = "Thin layer of graphic data types"
+license = "MIT"
+homepage = "https://ebassi.github.io/graphene/"
+
+[greetd]
+summary = "Generic greeter daemon"
+license = "GPL-3.0-only"
+homepage = "https://git.sr.ht/~kennylevinsen/greetd"
+
+[grep]
+summary = "A string search utility"
+license = "GPL3"
+homepage = "https://www.gnu.org/software/grep/"
+
+[grim]
+summary = "Screenshot utility for Wayland"
+license = "MIT"
+homepage = "https://gitlab.freedesktop.org/emersion/grim"
+
+[gsettings-desktop-schemas]
+summary = "GSettings schemas for GNOME desktop components"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/gsettings-desktop-schemas"
+
+[gsound]
+summary = "Small library for playing system sounds"
+license = "LGPL-2.1-or-later"
+homepage = "https://wiki.gnome.org/Projects/GSound"
+
+[gst-plugins-base]
+summary = "Multimedia graph framework - base plugins"
+license = "LGPL-2.1-or-later"
+homepage = "https://gstreamer.freedesktop.org/"
+
+[gstreamer]
+summary = "Multimedia graph framework - core"
+license = "LGPL-2.1-or-later"
+homepage = "https://gstreamer.freedesktop.org/"
+
+[gtk]
+summary = "GObject-based multi-platform GUI toolkit"
+license = "LGPL-2.1-or-later"
+homepage = "https://www.gtk.org/"
+
+[gtk-layer-shell]
+summary = "Library to create Wayland desktop components using the Layer Shell protocol"
+license = "LGPL-3.0-or-later"
+homepage = "https://github.com/wmww/gtk-layer-shell"
+
+[gtk3]
+summary = "GObject-based multi-platform GUI toolkit"
+license = "LGPL-2.1-or-later"
+homepage = "https://www.gtk.org/"
+
+[gtksourceview]
+summary = "A text widget adding syntax highlighting and more to GNOME"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/gtksourceview"
+
+[gvfs]
+summary = "Virtual filesystem implementation for GIO"
+license = "LGPL-2.0-only"
+homepage = "https://gitlab.gnome.org/GNOME/gvfs"
+
+[harfbuzz]
+summary = "OpenType text shaping engine"
+license = "MIT"
+homepage = "https://harfbuzz.github.io/"
+
+[hearth]
+summary = "Meldra's service supervisor and PID 1"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS/tree/main/init"
+meldra = true
+repology-name = "meldra-hearth"
+
+[hicolor-icon-theme]
+summary = "Freedesktop.org Hicolor icon theme"
+license = "GPL-2.0-or-later"
+homepage = "https://gitlab.freedesktop.org/xdg/default-icon-theme"
+
+[highway]
+summary = "A C++ library that provides portable SIMD/vector intrinsics"
+license = "Apache-2.0 OR BSD-3-Clause"
+homepage = "https://github.com/google/highway/"
+
+[ibus]
+summary = "Intelligent input bus for Linux/Unix"
+license = "LGPL-2.1-or-later"
+homepage = "https://github.com/ibus/ibus/wiki"
+
+[icu]
+summary = "International Components for Unicode library"
+license = "BSD-2-Clause AND BSD-3-Clause AND LicenseRef-Unicode-3.0 AND NAIST-2003"
+homepage = "https://icu.unicode.org"
+
+[inih]
+summary = "A simple .INI file parser written in C"
+license = "BSD-3-Clause"
+homepage = "https://github.com/benhoyt/inih"
+
+[iptables]
+summary = "Linux kernel packet control tool (using nft interface)"
+license = "GPL-2.0-only"
+homepage = "https://www.netfilter.org/projects/iptables/index.html"
+
+[iso-codes]
+summary = "Lists of the country, language, and currency names"
+license = "LGPL-2.1-only"
+homepage = "https://salsa.debian.org/iso-codes-team/iso-codes"
+
+[json-c]
+summary = "JSON implementation in C"
+license = "MIT"
+homepage = "https://github.com/json-c/json-c/wiki"
+
+[json-glib]
+summary = "JSON library built on GLib"
+license = "LGPL-2.1-or-later"
+homepage = "https://gnome.pages.gitlab.gnome.org/json-glib/"
+
+[keyutils]
+summary = "Linux Key Management Utilities"
+license = "GPL-2.0-or-later AND LGPL-2.1-or-later"
+homepage = "https://www.kernel.org/"
+
+[kiln]
+summary = "Meldra's package manager, with system states and rollback"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS/tree/main/kiln"
+meldra = true
+repology-name = "meldra-kiln"
+
+[kmod]
+summary = "Linux kernel module management tools and library"
+license = "GPL-2.0-or-later AND LGPL-2.1-or-later"
+homepage = "https://git.kernel.org/pub/scm/utils/kernel/kmod/kmod.git"
+
+[krb5]
+summary = "The Kerberos network authentication system"
+license = "MIT"
+homepage = "https://web.mit.edu/kerberos/"
+
+[labwc]
+summary = "stacking wayland compositor with look and feel from openbox"
+license = "GPL-2.0-only"
+homepage = "https://github.com/labwc/labwc"
+
+[lcms2]
+summary = "Small-footprint color management engine, version 2"
+license = "MIT"
+homepage = "http://www.littlecms.com/"
+
+[less]
+summary = "A terminal based program for viewing text files"
+license = "GPL-3.0-or-later OR LicenseRef-Less"
+homepage = "https://www.greenwoodsoftware.com/less/"
+
+[libadwaita]
+summary = "Building blocks for modern adaptive GNOME applications"
+license = "LGPL-2.1-or-later"
+homepage = "https://gnome.pages.gitlab.gnome.org/libadwaita/"
+
+[libarchive]
+summary = "Multi-format archive and compression library"
+license = "Apache-2.0 OR CC0-1.0 OR OpenSSL AND BSD-2-Clause AND BSD-4-Clause-UC"
+homepage = "https://libarchive.org/"
+
+[libassuan]
+summary = "IPC library used by some GnuPG related software"
+license = "FSFULLR AND GPL-2.0-or-later AND LGPL-2.1-or-later"
+homepage = "https://www.gnupg.org/related_software/libassuan/"
+
+[libblockdev]
+summary = "A library for manipulating block devices"
+license = "LGPL-2.1-or-later"
+homepage = "https://github.com/storaged-project/libblockdev"
+
+[libbytesize]
+summary = "A tiny library providing a C \"class\" for working with arbitrary big sizes in bytes"
+license = "LGPL-2.1-or-later"
+homepage = "https://github.com/storaged-project/libbytesize"
+
+[libcanberra]
+summary = "A small and lightweight implementation of the XDG Sound Theme Specification"
+license = "LGPL-2.1-or-later"
+homepage = "https://0pointer.net/lennart/projects/libcanberra/"
+
+[libcap]
+summary = "POSIX 1003.1e capabilities"
+license = "BSD-3-Clause OR GPL-2.0-only"
+homepage = "https://sites.google.com/site/fullycapable/"
+
+[libdisplay-info]
+summary = "EDID and DisplayID library"
+license = "MIT"
+homepage = "https://gitlab.freedesktop.org/emersion/libdisplay-info"
+
+[libdisplay-info-compat]
+summary = "EDID and DisplayID library"
+license = "MIT"
+homepage = "https://gitlab.freedesktop.org/emersion/libdisplay-info"
+
+[libdrm]
+summary = "Userspace interface to kernel DRM services"
+license = "MIT"
+homepage = "https://dri.freedesktop.org/"
+
+[libdvdread]
+summary = "Library for reading DVD video disks"
+license = "GPL-2.0-or-later"
+homepage = "https://www.videolan.org/developers/libdvdnav.html"
+
+[libedit]
+upstream-version = "20260512-3.1"
+
+[libei]
+summary = "Library for Emulated Input"
+license = "MIT"
+homepage = "https://libinput.pages.freedesktop.org/libei/"
+
+[libepoxy]
+summary = "Library handling OpenGL function pointer management"
+license = "MIT"
+homepage = "https://github.com/anholt/libepoxy"
+
+[libevdev]
+summary = "Wrapper library for evdev devices"
+license = "MIT"
+homepage = "https://www.freedesktop.org/wiki/Software/libevdev/"
+
+[libffi]
+summary = "Portable foreign function interface library"
+license = "MIT"
+homepage = "https://sourceware.org/libffi/"
+
+[libfontenc]
+summary = "X11 font encoding library"
+license = "MIT"
+homepage = "https://gitlab.freedesktop.org/xorg/lib/libfontenc"
+
+[libfyaml]
+summary = "Fully feature complete YAML parser and emitter"
+license = "MIT"
+homepage = "https://pantoniou.github.io/libfyaml/"
+
+[libgcrypt]
+summary = "General purpose cryptographic library based on the code from GnuPG"
+license = "BSD-3-Clause AND BSD-3-Clause OR GPL-2.0-only AND GPL-2.0-or-later AND LGPL-2.0-or-later AND LGPL-2.1-or-later AND LicenseRef-OCB1 AND LicenseRef-scancode-public-domain AND X11"
+homepage = "https://www.gnupg.org"
+
+[libgee]
+summary = "A collection library providing GObject-based interfaces and classes for commonly used data structures"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/libgee"
+
+[libglycin]
+summary = "Sandboxed and extendable image decoding"
+license = "MPL-2.0 OR LGPL-2.1-or-later"
+homepage = "https://gnome.pages.gitlab.gnome.org/glycin/"
+
+[libgpg-error]
+summary = "Support library for libgcrypt"
+license = "BSD-3-Clause OR LGPL-2.1-or-later AND FSFULLR AND GPL-2.0-or-later AND LGPL-2.1-or-later"
+homepage = "https://www.gnupg.org"
+
+[libgtop]
+summary = "Library for collecting system monitoring data"
+license = "GPL-2.0-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/libgtop"
+
+[libgudev]
+summary = "GObject bindings for libudev"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/libgudev"
+
+[libgusb]
+summary = "GObject wrapper for libusb1"
+license = "LGPL-2.1-or-later"
+homepage = "https://github.com/hughsie/libgusb"
+
+[libgweather]
+summary = "Location and timezone database and weather-lookup library"
+license = "GPL-2.0-or-later"
+homepage = "https://wiki.gnome.org/Projects/LibGWeather"
+
+[libhandy]
+summary = "GTK 3 UI elements for mobile devices"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/libhandy"
+
+[libical]
+summary = "An open source reference implementation of the icalendar data type and serialization format"
+license = "LGPL-2.1-only AND MPL-2.0"
+homepage = "https://github.com/libical/libical"
+
+[libice]
+summary = "X11 Inter-Client Exchange library"
+license = "MIT-open-group"
+homepage = "https://xorg.freedesktop.org/"
+
+[libinput]
+summary = "Input device management and event handling library"
+license = "MIT"
+homepage = "https://wayland.freedesktop.org/libinput/doc/latest/"
+
+[libjpeg-turbo]
+summary = "JPEG image codec with accelerated baseline compression and decompression"
+license = "BSD-3-Clause AND IJG"
+homepage = "https://libjpeg-turbo.org/"
+
+[libjxl]
+summary = "JPEG XL image format reference implementation"
+license = "BSD-3-Clause"
+homepage = "https://jpeg.org/jpegxl/"
+
+[libltdl]
+summary = "A generic library support script"
+license = "LGPL-2.0-or-later WITH Libtool-exception"
+homepage = "https://www.gnu.org/software/libtool"
+
+[libndp]
+summary = "Library for Neighbor Discovery Protocol"
+license = "LGPL-2.1-or-later"
+homepage = "http://libndp.org/"
+
+[libnftnl]
+summary = "Netfilter library providing interface to the nf_tables subsystem"
+license = "GPL-2.0-or-later"
+homepage = "https://netfilter.org/projects/libnftnl/"
+
+[libnl]
+summary = "Library for applications dealing with netlink sockets"
+license = "LGPL-2.1-only"
+homepage = "https://github.com/thom311/libnl/"
+
+[libnma]
+summary = "NetworkManager GUI client library (GTK3)"
+license = "GPL-2.0-or-later AND LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/libnma"
+
+[libnotify]
+summary = "Library for sending desktop notifications"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/libnotify"
+
+[libnvme]
+summary = "C Library for NVM Express on Linux"
+license = "LGPL-2.1-only"
+homepage = "https://github.com/linux-nvme/libnvme"
+
+[libogg]
+summary = "Ogg bitstream and framing library"
+license = "BSD"
+homepage = "https://www.xiph.org/ogg/"
+
+[libpciaccess]
+summary = "X11 PCI access library"
+license = "LicenseRef-libpciaccess"
+homepage = "https://gitlab.freedesktop.org/xorg/lib/libpciaccess"
+
+[libpeas]
+summary = "GObject Plugin System"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/libpeas"
+
+[libpng]
+summary = "A collection of routines used to create PNG format graphics files"
+license = "libpng-2.0"
+homepage = "http://www.libpng.org/pub/png/libpng.html"
+
+[libportal]
+summary = "GIO-style async APIs for most Flatpak portals"
+license = "LGPL-3.0-only"
+homepage = "https://github.com/flatpak/libportal"
+
+[libpsl]
+summary = "Public Suffix List library"
+license = "MIT"
+homepage = "https://github.com/rockdaboot/libpsl"
+
+[libpwquality]
+summary = "Library for password quality checking and generating random passwords"
+license = "BSD-3-Clause OR GPL-2.0-or-later"
+homepage = "https://github.com/libpwquality/libpwquality"
+
+[librest]
+summary = "Library for accessing RESTful web services"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/librest"
+
+[librsvg]
+summary = "SVG rendering library"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/librsvg"
+
+[libseccomp]
+summary = "Enhanced seccomp library"
+license = "LGPL-2.1-only"
+homepage = "https://github.com/seccomp/libseccomp"
+
+[libsecret]
+summary = "Library for storing and retrieving passwords and other secrets"
+license = "LGPL-2.1-or-later"
+homepage = "https://gnome.pages.gitlab.gnome.org/libsecret/"
+
+["libsigc++-3.0"]
+summary = "Callback Framework for C++"
+license = "LGPL-2.1-or-later"
+homepage = "https://libsigcplusplus.github.io/libsigcplusplus/"
+
+[libsm]
+summary = "X11 Session Management library"
+license = "MIT AND MIT-open-group"
+homepage = "https://xorg.freedesktop.org/"
+
+[libsndfile]
+summary = "A C library for reading and writing files containing sampled audio data"
+license = "LGPL-2.1-or-later"
+homepage = "https://libsndfile.github.io/libsndfile/"
+
+[libsoup]
+summary = "HTTP client/server library for GNOME"
+license = "LGPL-2.0-or-later"
+homepage = "https://libsoup.gnome.org/"
+
+[libspelling]
+summary = "Spellcheck library for GTK 4"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/libspelling"
+
+[libtasn1]
+summary = "The ASN.1 library used in GNUTLS"
+license = "GFDL-1.3-or-later AND GPL-3.0-or-later AND LGPL-2.1-or-later"
+homepage = "https://www.gnu.org/software/libtasn1/"
+
+[libtiff]
+summary = "Library for manipulation of TIFF images"
+license = "libtiff"
+homepage = "http://www.simplesystems.org/libtiff/"
+
+[libusb]
+summary = "Library that provides generic access to USB devices"
+license = "LGPL-2.1-or-later"
+homepage = "https://libusb.info/"
+
+[libvorbis]
+summary = "Reference implementation of the Ogg Vorbis audio format"
+license = "BSD-3-Clause"
+homepage = "https://www.xiph.org/vorbis/"
+
+[libvpx]
+summary = "VP8 and VP9 codec"
+license = "BSD-3-Clause"
+homepage = "https://www.webmproject.org/"
+
+[libwacom]
+summary = "Library to identify Wacom tablets and their features"
+license = "MIT"
+homepage = "https://github.com/linuxwacom/libwacom/wiki"
+
+[libx11]
+summary = "X11 client-side library"
+license = "MIT AND X11"
+homepage = "https://gitlab.freedesktop.org/xorg/lib/libx11"
+
+[libxau]
+summary = "X11 authorisation library"
+license = "MIT-open-group"
+homepage = "https://xorg.freedesktop.org/"
+
+[libxcb]
+summary = "X11 client-side library"
+license = "X11"
+homepage = "https://gitlab.freedesktop.org/xorg/lib/libxcb"
+
+[libxcomposite]
+summary = "X11 Composite extension library"
+license = "HPND-sell-variant AND MIT"
+homepage = "https://xorg.freedesktop.org/"
+
+[libxcrypt]
+summary = "Modern library for one-way hashing of passwords"
+license = "LGPL"
+homepage = "https://github.com/besser82/libxcrypt/"
+
+[libxcursor]
+summary = "X cursor management library"
+license = "HPND-sell-variant"
+homepage = "https://gitlab.freedesktop.org/xorg/lib/libxcursor"
+
+[libxcvt]
+summary = "library providing a standalone version of the X server implementation of the VESA CVT standard timing modelines generator"
+license = "HPND-sell-variant AND MIT"
+homepage = "https://gitlab.freedesktop.org/xorg/lib/libxcvt"
+
+[libxdamage]
+summary = "X11 damaged region extension library"
+license = "HPND-sell-variant"
+homepage = "https://xorg.freedesktop.org/"
+
+[libxext]
+summary = "X11 miscellaneous extensions library"
+license = "LicenseRef-libxext"
+homepage = "https://gitlab.freedesktop.org/xorg/lib/libxext"
+
+[libxfce4windowing]
+summary = "Windowing concept abstraction library for X11 and Wayland"
+license = "LGPL-2.1-only"
+homepage = "https://docs.xfce.org/xfce/libxfce4windowing/start"
+
+[libxfixes]
+summary = "X11 miscellaneous 'fixes' extension library"
+license = "HPND-sell-variant AND MIT"
+homepage = "https://xorg.freedesktop.org/"
+
+[libxfont2]
+summary = "X11 font rasterisation library"
+license = "BSD-2-Clause AND BSD-4-Clause-UC AND HPND-sell-variant AND MIT-open-group AND SMLNJ AND X11"
+homepage = "https://xorg.freedesktop.org/"
+
+[libxi]
+summary = "X11 Input extension library"
+license = "MIT AND MIT-open-group AND SMLNJ"
+homepage = "https://xorg.freedesktop.org"
+
+[libxinerama]
+summary = "X11 Xinerama extension library"
+license = "MIT AND MIT-open-group AND X11"
+homepage = "https://xorg.freedesktop.org/"
+
+[libxkbcommon]
+summary = "Keymap handling library for toolkits and window systems"
+license = "MIT"
+homepage = "https://xkbcommon.org/"
+
+[libxkbfile]
+summary = "X11 keyboard file manipulation library"
+license = "LicenseRef-libxkbfile"
+homepage = "https://gitlab.freedesktop.org/xorg/lib/libxkbfile"
+
+[libxml2]
+summary = "XML C parser and toolkit"
+license = "MIT"
+homepage = "https://gitlab.gnome.org/GNOME/libxml2/-/wikis/home"
+
+[libxmlb]
+summary = "Library to help create and query binary XML blobs"
+license = "LGPL-2.1-only"
+homepage = "https://github.com/hughsie/libxmlb"
+
+[libxrandr]
+summary = "X11 RandR extension library"
+license = "HPND-sell-variant"
+homepage = "https://xorg.freedesktop.org/"
+
+[libxrender]
+summary = "X Rendering Extension client library"
+license = "HPND-sell-variant"
+homepage = "https://xorg.freedesktop.org/"
+
+[libxshmfence]
+summary = "a library that exposes a event API on top of Linux futexes"
+license = "HPND-sell-variant"
+homepage = "https://xorg.freedesktop.org/"
+
+[libxtst]
+summary = "library for XTEST & RECORD extensions"
+license = "HPND-doc AND HPND-doc-sell AND HPND-sell-variant AND MIT-open-group AND X11"
+homepage = "https://gitlab.freedesktop.org/xorg/lib/libxtst"
+
+[libxxf86vm]
+summary = "X11 XFree86 video mode extension library"
+license = "X11-distribute-modifications-variant"
+homepage = "https://xorg.freedesktop.org/"
+
+[linux]
+summary = "The Linux kernel (6.18 LTS), built and signed for Meldra"
+license = "GPL-2.0-only"
+homepage = "https://www.kernel.org/"
+
+[linux-firmware]
+summary = "Firmware files for Linux - Default set"
+license = "CC0-1.0"
+homepage = "https://gitlab.com/kernel-firmware/linux-firmware"
+
+[linux-modules]
+summary = "Loadable modules of Meldra's Linux kernel"
+license = "GPL-2.0-only"
+homepage = "https://www.kernel.org/"
+source = "linux"
+
+[linux-pam]
+summary = "PAM (Pluggable Authentication Modules) library"
+license = "GPL-2.0-only"
+homepage = "http://linux-pam.org"
+
+[llvm]
+summary = "Compiler infrastructure"
+license = "Apache-2.0 WITH LLVM-exception"
+homepage = "https://llvm.org/"
+
+[loupe]
+summary = "A simple image viewer for GNOME"
+license = "GPL-3.0-or-later"
+homepage = "https://apps.gnome.org/Loupe/"
+
+[lua]
+summary = "Powerful lightweight programming language designed for extending applications"
+license = "MIT"
+homepage = "https://www.lua.org/"
+
+[lvm2]
+summary = "Logical Volume Manager 2 utilities"
+license = "GPL-2.0-only AND LGPL-2.1-only"
+homepage = "https://sourceware.org/lvm2/"
+
+[lz4]
+summary = "Extremely fast compression algorithm"
+license = "GPL-2.0-or-later"
+homepage = "https://lz4.github.io/lz4/"
+
+[mantle]
+summary = "Meldra's declarative system configuration (/etc/meldra/system.toml)"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS/tree/main/mantle"
+meldra = true
+repology-name = "meldra-mantle"
+
+[meldra-backgrounds]
+summary = "Meldra OS desktop wallpapers"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+meldra = true
+
+[meldra-boot]
+summary = "Meldra OS boot loader configuration and boot entries"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+meldra = true
+
+[meldra-crypt-initramfs]
+summary = "Meldra OS initramfs that unlocks encrypted root file systems"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+meldra = true
+
+[meldra-desktop-apps]
+summary = "Meldra OS desktop application settings and launchers"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+meldra = true
+
+[meldra-greeter]
+summary = "Meldra OS login screen for greetd"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+meldra = true
+
+[meldra-hwreport]
+summary = "Meldra OS hardware report for testers"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS/tree/main/hwreport"
+meldra = true
+
+[meldra-installer]
+summary = "Meldra OS graphical installer"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS/tree/main/installer"
+meldra = true
+
+[meldra-reauth]
+summary = "Meldra OS password prompt for administrator actions"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+meldra = true
+
+[meldra-session]
+summary = "Meldra OS desktop session starters (GNOME, Budgie, COSMIC)"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS"
+meldra = true
+
+[meldra-update]
+summary = "Meldra OS signed system updater"
+license = "GPL-2.0-only"
+homepage = "https://github.com/XenoTechWorks/Meldra-OS/tree/main/update"
+meldra = true
+
+[mesa]
+summary = "Open-source OpenGL drivers"
+license = "MIT AND BSD-3-Clause AND SGI-B-2.0"
+homepage = "https://www.mesa3d.org/"
+
+[microcode]
+summary = "Microcode updates for Intel and AMD CPUs, loaded early at boot"
+license = "LicenseRef-Intel-Microcode"
+homepage = "https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files"
+
+[modemmanager]
+summary = "Mobile broadband modem management service"
+license = "GPL-2.0-or-later"
+homepage = "https://www.freedesktop.org/wiki/Software/ModemManager/"
+
+[mozjs]
+summary = "JavaScript interpreter and libraries - Version 140"
+license = "MPL-2.0"
+homepage = "https://spidermonkey.dev/"
+
+[mpc]
+summary = "Minimalist command line interface to MPD"
+license = "GPL-2.0-or-later"
+homepage = "https://www.musicpd.org/clients/mpc/"
+
+[mpfr]
+summary = "Multiple-precision floating-point library"
+license = "GPL-3.0-or-later AND LGPL-3.0-or-later"
+homepage = "https://www.mpfr.org/"
+
+[mtdev]
+summary = "A stand-alone library which transforms all variants of kernel MT events to the slotted type B protocol"
+license = "MIT"
+homepage = "https://bitmath.org/code/mtdev/"
+
+[mutter]
+summary = "Window manager and compositor for GNOME"
+license = "GPL-2.0-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/mutter"
+
+[nano]
+summary = "Pico editor clone with enhancements"
+license = "GPL-3.0-or-later"
+homepage = "https://www.nano-editor.org"
+
+[nautilus]
+summary = "Default file manager for GNOME"
+license = "GPL-3.0-or-later"
+homepage = "https://apps.gnome.org/Nautilus/"
+
+[ncurses]
+summary = "System V Release 4.0 curses emulation library"
+license = "MIT-open-group"
+homepage = "https://invisible-island.net/ncurses/ncurses.html"
+
+[nettle]
+summary = "A low-level cryptographic library"
+license = "LGPL-3.0-or-later OR GPL-2.0-or-later"
+homepage = "https://www.lysator.liu.se/~nisse/nettle"
+
+[networkmanager]
+summary = "Network connection manager and user applications"
+license = "GPL-2.0-or-later AND LGPL-2.1-or-later"
+homepage = "https://networkmanager.dev/"
+
+[nftables]
+summary = "Netfilter tables userspace tools"
+license = "GPL-2.0-only"
+homepage = "https://netfilter.org/projects/nftables/"
+
+[nghttp2]
+summary = "Framing layer of HTTP/2 is implemented as a reusable C library"
+license = "MIT"
+homepage = "https://nghttp2.org/"
+
+[noto-cjk-fonts]
+summary = "Google Noto CJK fonts"
+license = "OFL-1.1"
+homepage = "https://www.google.com/get/noto/"
+
+[noto-emoji-fonts]
+summary = "Google Noto Color Emoji font"
+license = "OFL-1.1-no-RFN"
+homepage = "https://www.google.com/get/noto/"
+
+[noto-sans-mono-fonts]
+summary = "Google Noto TTF fonts"
+license = "OFL-1.1-no-RFN"
+homepage = "https://fonts.google.com/noto"
+
+[nspr]
+summary = "Netscape Portable Runtime"
+license = "MPL-2.0"
+homepage = "https://developer.mozilla.org/en-US/docs/Mozilla/Projects/NSPR"
+
+[nss]
+summary = "Network Security Services"
+license = "MPL-2.0"
+homepage = "https://firefox-source-docs.mozilla.org/security/nss/index.html"
+
+[open-sans-fonts]
+summary = "Sans-serif typeface commissioned by Google"
+license = "OFL-1.1"
+homepage = "https://github.com/googlefonts/opensans"
+
+[openssl]
+summary = "The Open Source toolkit for cryptography and Transport Layer Security"
+license = "Apache-2.0"
+homepage = "https://www.openssl.org"
+
+[orca]
+summary = "Screen reader for individuals who are blind or visually impaired"
+license = "LGPL-2.1-or-later"
+homepage = "https://orca.gnome.org/"
+
+[p11-kit]
+summary = "Loads and enumerates PKCS#11 modules"
+license = "BSD-3-Clause"
+homepage = "https://p11-glue.freedesktop.org"
+
+[pango]
+summary = "A library for layout and rendering of text"
+license = "LGPL-2.0-or-later"
+homepage = "https://www.pango.org/"
+
+[papers]
+summary = "Document viewer for PDF and other document formats aimed at the GNOME desktop"
+license = "GPL-2.0-or-later"
+homepage = "https://apps.gnome.org/Papers/"
+
+[pcre2]
+summary = "A library that implements Perl 5-style regular expressions. 2nd version"
+license = "BSD-2-Clause AND BSD-3-Clause WITH PCRE2-exception"
+homepage = "https://github.com/PCRE2Project/pcre2"
+
+[pipewire]
+summary = "Low-latency audio/video router and processor"
+license = "LGPL-2.1-or-later AND MIT"
+homepage = "https://pipewire.org"
+
+[pixman]
+summary = "The pixel-manipulation library for X and cairo"
+license = "MIT"
+homepage = "https://gitlab.freedesktop.org/pixman/pixman"
+
+[polkit]
+summary = "Application development toolkit for controlling system-wide privileges"
+license = "LGPL-2.0-or-later"
+homepage = "https://github.com/polkit-org/polkit"
+
+[pop-launcher]
+summary = "Modular IPC-based desktop launcher service"
+license = "MPL-2.0"
+homepage = "https://github.com/pop-os/launcher"
+
+[popt]
+summary = "A commandline option parser"
+license = "MIT"
+homepage = "https://github.com/rpm-software-management/popt"
+
+[procps-ng]
+summary = "Utilities for monitoring your system and its processes"
+license = "GPL AND LGPL"
+homepage = "https://gitlab.com/procps-ng/procps"
+
+[psutil]
+summary = "A cross-platform process and system utilities module for Python"
+license = "BSD-3-Clause"
+homepage = "https://github.com/giampaolo/psutil"
+
+[pulseaudio]
+summary = "A featureful, general-purpose sound server"
+license = "LGPL-2.1-or-later"
+homepage = "https://www.freedesktop.org/wiki/Software/PulseAudio/"
+
+[pyatspi]
+summary = "Python bindings for D-Bus AT-SPI"
+license = "LGPL-2.0-only"
+homepage = "https://gitlab.gnome.org/GNOME/pyatspi2"
+
+[pycairo]
+summary = "Python bindings for the cairo graphics library"
+license = "LGPL2.1 AND MPL"
+homepage = "https://pycairo.readthedocs.io/en/latest/"
+
+[pygobject]
+summary = "Python bindings for GLib/GObject/GIO/GTK"
+license = "LGPL-2.1-or-later"
+homepage = "https://pygobject.gnome.org/"
+
+[python]
+summary = "The Python programming language"
+license = "PSF-2.0"
+homepage = "https://www.python.org/"
+
+[readline]
+summary = "GNU readline library"
+license = "GPL-3.0-or-later"
+homepage = "https://tiswww.case.edu/php/chet/readline/rltop.html"
+
+[regreet]
+summary = "Clean and customizable greeter for greetd"
+license = "GPL-3.0-or-later"
+homepage = "https://github.com/rharish101/ReGreet"
+
+[rtkit]
+summary = "Realtime Policy and Watchdog Daemon"
+license = "GPL-3.0-or-later AND MIT"
+homepage = "https://gitlab.freedesktop.org/pipewire/rtkit"
+
+[samba]
+summary = "SMB Fileserver and AD Domain server"
+license = "GPL-3.0-or-later"
+homepage = "https://www.samba.org"
+
+[seatd]
+summary = "A minimal seat management daemon, and a universal seat management library"
+license = "MIT"
+homepage = "https://sr.ht/~kennylevinsen/seatd/"
+
+[sed]
+summary = "GNU stream editor"
+license = "GPL-3.0-or-later"
+homepage = "https://www.gnu.org/software/sed/"
+
+[shared-mime-info]
+summary = "Freedesktop.org Shared MIME Info"
+license = "GPL-2.0-or-later"
+homepage = "https://www.freedesktop.org/wiki/Specifications/shared-mime-info-spec/"
+
+[showtime]
+summary = "Video player for GNOME"
+license = "GPL-3.0-or-later"
+homepage = "https://apps.gnome.org/Showtime/"
+
+[slurp]
+summary = "Select a region in a Wayland compositor"
+license = "MIT"
+homepage = "https://github.com/emersion/slurp"
+
+[snapshot]
+summary = "Take pictures and videos"
+license = "GPL-3.0-or-later"
+homepage = "https://apps.gnome.org/Snapshot"
+
+[sof-firmware]
+summary = "Sound Open Firmware"
+license = "BSD-3-Clause AND ISC"
+homepage = "https://www.sofproject.org/"
+
+[speech-dispatcher]
+summary = "High-level device independent layer for speech synthesis interface"
+license = "FDL AND GPL2"
+homepage = "http://www.freebsoft.org/speechd"
+
+[spirv-headers]
+summary = "SPIR-V header files and registry"
+license = "MIT"
+homepage = "https://www.khronos.org/spirv/"
+
+[spirv-llvm-translator]
+summary = "LLVM <-> SPIR-V converter for compilers targeting SPIR-V"
+license = "NCSA"
+homepage = "https://www.khronos.org/spirv/"
+
+[spirv-tools]
+summary = "API and commands for processing SPIR-V modules"
+license = "Apache-2.0"
+homepage = "https://www.khronos.org/spirv/"
+
+[sqlite]
+summary = "A C library that implements an SQL database engine"
+license = "LicenseRef-Sqlite"
+homepage = "https://www.sqlite.org/"
+
+[sudo]
+summary = "Give certain users the ability to run some commands as root"
+license = "ISC"
+homepage = "https://www.sudo.ws/sudo/"
+
+[swaybg]
+summary = "Wallpaper tool for Wayland compositors"
+license = "MIT"
+homepage = "https://github.com/swaywm/swaybg"
+
+[swayidle]
+summary = "Idle management daemon for Wayland"
+license = "MIT"
+homepage = "https://github.com/swaywm/swayidle"
+
+[swaylock]
+summary = "Screen locker for Wayland"
+license = "MIT"
+homepage = "https://github.com/swaywm/swaylock"
+
+[tecla]
+summary = "Keyboard layout viewer"
+license = "GPL-2.0-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/tecla"
+
+[tinysparql]
+summary = "Low-footprint RDF triple store with SPARQL 1.1 interface"
+license = "GPL-2.0-or-later"
+homepage = "https://tinysparql.org/"
+
+[tllist]
+summary = "A typed linked list C header file only library"
+license = "MIT"
+homepage = "https://codeberg.org/dnkl/tllist"
+
+[tmux]
+upstream-version = "3.8a"
+
+[tzdata]
+summary = "Sources for time zone and daylight saving time data"
+license = "LicenseRef-tz"
+homepage = "https://www.iana.org/time-zones"
+
+[udisks]
+summary = "Daemon, tools and libraries to access and manipulate disks, storage devices and technologies"
+license = "GPL-2.0-or-later AND LGPL-2.0-or-later"
+homepage = "https://www.freedesktop.org/wiki/Software/udisks/"
+
+[upower]
+summary = "Abstraction for enumerating power devices, listening to device events and querying history and statistics"
+license = "GPL-2.0-or-later"
+homepage = "https://upower.freedesktop.org"
+
+[util-linux]
+summary = "Miscellaneous system utilities for Linux"
+license = "BSD-2-Clause AND BSD-3-Clause AND BSD-4-Clause-UC AND GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-or-later AND ISC AND LGPL-2.1-or-later AND LicenseRef-PublicDomain"
+homepage = "https://github.com/util-linux/util-linux"
+
+[vte]
+summary = "Virtual Terminal Emulator widget (GTK4)"
+license = "LGPL-3.0-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/vte"
+
+[vulkan-headers]
+summary = "Vulkan header files and API registry"
+license = "Apache-2.0 OR MIT"
+homepage = "https://www.vulkan.org/"
+
+[vulkan-loader]
+summary = "Vulkan Installable Client Driver (ICD) Loader"
+license = "Apache-2.0"
+homepage = "https://www.vulkan.org/"
+
+[wayland]
+summary = "A computer display server protocol"
+license = "MIT"
+homepage = "https://wayland.freedesktop.org/"
+
+[wayland-protocols]
+summary = "Specifications of extended Wayland protocols"
+license = "MIT"
+homepage = "https://wayland.freedesktop.org/"
+
+[wireguard-tools]
+summary = "next generation secure network tunnel - tools for configuration"
+license = "GPL"
+homepage = "https://www.wireguard.com/"
+
+[wireless-regdb]
+summary = "Central Regulatory Domain Database"
+license = "ISC"
+homepage = "https://wireless.wiki.kernel.org/en/developers/regulatory/wireless-regdb"
+
+[wireplumber]
+summary = "Session / policy manager implementation for PipeWire"
+license = "MIT"
+homepage = "https://pipewire.pages.freedesktop.org/wireplumber/"
+
+[wlopm]
+summary = "Wayland output power management"
+license = "GPL-3.0-only"
+homepage = "https://sr.ht/~leon_plickat/wlopm"
+
+[wlroots]
+summary = "Modular Wayland compositor library"
+license = "MIT"
+homepage = "https://gitlab.freedesktop.org/wlroots/wlroots"
+
+[wpa-supplicant]
+summary = "A utility providing key negotiation for WPA wireless networks"
+license = "BSD-3-Clause"
+homepage = "https://w1.fi/wpa_supplicant/"
+
+[x264]
+summary = "Open Source H264/AVC video encoder"
+license = "GPL-2.0-only"
+homepage = "https://www.videolan.org/developers/x264.html"
+
+[xcb-proto]
+summary = "XML-XCB protocol descriptions"
+license = "X11-distribute-modifications-variant"
+homepage = "https://xcb.freedesktop.org/"
+
+[xdg-desktop-portal]
+summary = "Desktop integration portals for sandboxed apps"
+license = "LGPL-2.1-or-later"
+homepage = "https://flatpak.github.io/xdg-desktop-portal/"
+
+[xdg-desktop-portal-cosmic]
+summary = "A backend implementation for xdg-desktop-portal for the COSMIC desktop environment"
+license = "GPL-3.0-only"
+homepage = "https://github.com/pop-os/xdg-desktop-portal-cosmic"
+
+[xdg-desktop-portal-gnome]
+summary = "Backend implementation for xdg-desktop-portal for the GNOME desktop environment"
+license = "LGPL-2.1-or-later"
+homepage = "https://gitlab.gnome.org/GNOME/xdg-desktop-portal-gnome"
+
+[xdg-desktop-portal-gtk]
+summary = "A backend implementation for xdg-desktop-portal using GTK"
+license = "LGPL-2.0-or-later"
+homepage = "https://github.com/flatpak/xdg-desktop-portal-gtk"
+
+[xdg-desktop-portal-wlr]
+summary = "xdg-desktop-portal backend for wlroots"
+license = "MIT"
+homepage = "https://github.com/emersion/xdg-desktop-portal-wlr"
+
+[xkeyboard-config]
+summary = "X keyboard configuration files"
+license = "LicenseRef-xkeyboard-config"
+homepage = "https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config"
+
+[xorgproto]
+summary = "combined X.Org X11 Protocol headers"
+license = "BSD-2-Clause AND HPND AND HPND-sell-variant AND ICU AND MIT AND MIT-open-group AND SGI-B-2.0 AND SMLNJ AND X11 AND X11-distribute-modifications-variant"
+homepage = "https://xorg.freedesktop.org/"
+
+[xtrans]
+summary = "X transport library"
+license = "HPND AND HPND-sell-variant AND MIT AND MIT-open-group AND X11"
+homepage = "https://xorg.freedesktop.org/"
+
+[xwayland]
+summary = "run X clients under wayland"
+license = "BSD-3-Clause AND HPND AND HPND-sell-variant AND ICU AND ISC AND LicenseRef-Adobe-Display-PostScript AND LicenseRef-DEC-3-Clause AND LicenseRef-HPND-sell-MIT-disclaimer-xserver AND MIT AND MIT-open-group AND NTP AND SGI-B-2.0 AND SMLNJ AND X11 AND X11-distribute-modifications-variant"
+homepage = "https://xorg.freedesktop.org"
+
+[xz]
+summary = "Library and command line tools for XZ and LZMA compressed files"
+license = "GPL-2.0-or-later AND 0BSD AND LicenseRef-Public-Domain AND LGPL-2.1-or-later"
+homepage = "https://tukaani.org/xz/"
+
+[zlib]
+summary = "Compression library implementing the deflate compression method found in gzip and PKZIP"
+license = "Zlib"
+homepage = "https://www.zlib.net/"
