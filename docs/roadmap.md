@@ -114,7 +114,8 @@ Run `make status` to see repository-backed gates rather than subjective percenta
 - [ ] Move Meldra's own packages from the Python recipes in `tools/build_gnome_platform.py` to Kbuild recipes.
 - [ ] A compiler package, so Kbuild can run on Meldra itself.
 - [x] Kiln system states and rollback: `kiln states`, `kiln rollback [N]` (`docs/updates.md`), tested in QEMU.
-  - [ ] Roll back by itself when an update fails partway.
+  - [x] Roll back by itself when an update fails partway: a failed or interrupted transaction undoes itself, and one
+    cut off by power loss is undone at the next boot (`kiln recover`), tested in QEMU with `kill -9`.
 
 ## Known issues
 

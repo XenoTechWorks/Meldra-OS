@@ -9,8 +9,9 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
-from kiln import pacman, states
+from kiln import cli, pacman, states
 from kiln.cli import build, install, remove
 
 
@@ -129,6 +130,120 @@ class RollbackTests(unittest.TestCase):
         self.transaction()
         self.assertEqual(self.rollback("99"), 1)
         self.assertEqual(self.read("usr/bin/app"), "app two")              # nothing changed
+
+
+class FailedTransactionTests(RollbackTests.__base__):
+    """A transaction that fails partway puts the system back by itself."""
+
+    setUp = RollbackTests.setUp
+    tearDown = RollbackTests.tearDown
+    read = RollbackTests.read
+
+    def records(self) -> dict:
+        return {path.name: path.read_text() for path in (self.root / "var/lib/kiln/installed").glob("*.json")}
+
+    def test_a_failed_package_file_install_undoes_the_ones_before_it(self):
+        before = self.records()
+        upgrade = package(self.work, "app", "2.0", {"usr/bin/app": "app two", "usr/bin/app-new": "new"}, ("base",))
+        (self.root / "usr/bin/clash").write_text("not packaged")
+        clash = package(self.work, "clash", "1", {"usr/bin/clash": "clash"})
+        self.assertEqual(pacman.main(["-U", str(upgrade), str(clash), "--root", str(self.root)]), 1)
+        self.assertEqual(self.read("usr/bin/app"), "app one")
+        self.assertEqual(self.read("usr/share/app/old.txt"), "old")
+        self.assertFalse((self.root / "usr/bin/app-new").exists())
+        self.assertEqual(self.records(), before)
+        self.assertEqual(states.interrupted(self.root), [])
+        self.assertEqual(list((self.root / "var/lib/kiln/installed").glob("*.partial")), [])
+        self.assertEqual(states.describe(self.root)[-1][3], "stopped partway; Kiln undid it")
+
+    def test_ctrl_c_partway_undoes_the_transaction(self):
+        before = self.records()
+        number = states.save(self.root, ["app"], "kiln -Syu")
+        with self.assertRaises(KeyboardInterrupt):
+            with states.guarded(self.root, number):
+                install(package(self.work, "app", "2.0", {"usr/bin/app": "app two"}, ("base",)), self.root,
+                        upgrade=True)
+                install(package(self.work, "extra", "1", {"usr/bin/extra": "extra"}), self.root)
+                raise KeyboardInterrupt
+        self.assertEqual(self.read("usr/bin/app"), "app one")
+        self.assertFalse((self.root / "usr/bin/extra").exists())
+        self.assertEqual(self.records(), before)
+        self.assertEqual(states.interrupted(self.root), [])
+
+    def crash_during_install(self, archive: Path, after_files: int) -> None:
+        """Kiln dies (power loss) after copying after_files files of archive: the marker stays."""
+        number = states.save(self.root, ["app"], "kiln -Syu")
+        states.begin(self.root, number)
+        real = cli.shutil.copy2
+        calls = []
+
+        def copy(*arguments, **keywords):
+            if len(calls) >= after_files:
+                raise SystemExit("power loss")
+            calls.append(1)
+            return real(*arguments, **keywords)
+
+        with mock.patch.object(cli.shutil, "copy2", copy), self.assertRaises(SystemExit):
+            install(archive, self.root, upgrade=True)
+
+    def test_an_upgrade_cut_off_halfway_is_undone_on_the_next_run(self):
+        before = self.records()
+        self.crash_during_install(package(self.work, "app", "2.0", {"usr/bin/app": "app two",
+                                                                    "usr/bin/zz-new": "new",
+                                                                    "usr/bin/zzz-last": "last"}, ("base",)), 2)
+        self.assertEqual(self.read("usr/bin/zz-new"), "new")             # written before the crash
+        self.assertEqual(states.interrupted(self.root), [1])
+        self.assertEqual(pacman.main(["recover", "--root", str(self.root)]), 0)
+        self.assertEqual(self.read("usr/bin/app"), "app one")
+        self.assertFalse((self.root / "usr/bin/zz-new").exists())        # the journal named it
+        self.assertEqual(self.records(), before)
+        self.assertEqual(states.interrupted(self.root), [])
+
+    def test_a_new_package_cut_off_halfway_leaves_no_files(self):
+        self.crash_during_install(package(self.work, "fresh", "1", {"usr/bin/fa": "a", "usr/bin/fb": "b"}), 1)
+        self.assertTrue((self.root / "usr/bin/fa").exists())
+        self.assertTrue(states.recover_interrupted(self.root))
+        self.assertFalse((self.root / "usr/bin/fa").exists())
+        # The package can be installed again without file conflicts.
+        install(package(self.work, "fresh", "1", {"usr/bin/fa": "a", "usr/bin/fb": "b"}), self.root)
+
+    def test_a_removal_cut_off_halfway_is_undone(self):
+        before = self.records()
+        number = states.save(self.root, ["app"], "kiln -R app")
+        states.begin(self.root, number)
+        real = Path.unlink
+        calls = []
+
+        def unlink(path, *arguments, **keywords):
+            if calls:                     # the second file: the power goes
+                raise SystemExit("power loss")
+            calls.append(path)
+            return real(path, *arguments, **keywords)
+
+        with mock.patch.object(Path, "unlink", unlink), self.assertRaises(SystemExit):
+            remove("app", self.root)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(pacman.main(["recover", "--root", str(self.root)]), 0)
+        self.assertEqual(self.read("usr/bin/app"), "app one")
+        self.assertEqual(self.read("usr/share/app/old.txt"), "old")
+        self.assertEqual(self.records(), before)
+
+    def test_a_failure_before_any_change_leaves_no_state(self):
+        number = states.save(self.root, ["app"], "kiln -S app")
+        with self.assertRaises(RuntimeError):
+            with states.guarded(self.root, number):
+                raise RuntimeError("download failed")
+        self.assertEqual(states.numbers(self.root), [])
+
+    def test_recover_with_nothing_to_do(self):
+        self.assertEqual(pacman.main(["recover", "--boot", "--root", str(self.root)]), 0)
+
+    def test_a_cut_off_transaction_is_undone_before_the_next_one(self):
+        self.crash_during_install(package(self.work, "app", "2.0", {"usr/bin/app": "app two"}, ("base",)), 0)
+        from kiln import sync
+        sync.lock(self.root).close()                                     # every changing command takes it
+        self.assertEqual(self.read("usr/bin/app"), "app one")
+        self.assertEqual(states.interrupted(self.root), [])
 
 
 if __name__ == "__main__":

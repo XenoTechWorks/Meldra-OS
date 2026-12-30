@@ -103,9 +103,23 @@ compares them correctly), removes packages installed since, and runs the usual h
 boot files are updated too. A rollback saves a state of its own, so `kiln rollback` straight after one undoes it.
 The newest 10 states are kept (`/var/lib/kiln/states`).
 
+### When a transaction stops partway
+
+A transaction that stops partway undoes itself, so the system is never left half-updated:
+
+- **A package fails** (a file conflict, a full disk) **or you press Ctrl+C**: Kiln puts back every package it had
+  already replaced, removes the ones it had added, and then reports the error. `kiln states` lists the transaction
+  as "stopped partway; Kiln undid it".
+- **Kiln itself is cut off** (power loss, a crash, `kill -9`): while a transaction runs, its state carries an
+  `incomplete` marker, and each package being installed or removed keeps a journal
+  (`/var/lib/kiln/installed/NAME.partial`) of the files it creates. The next boot undoes the transaction before
+  the login screen appears (`kiln recover --boot`), and so does the next `kiln` command. The journal lets Kiln
+  remove files a half-installed package left behind and put back a package caught halfway, even though its
+  database record still names the old version.
+
+`sudo kiln recover` does the same by hand. Tested in QEMU with a `kill -9` in the middle of an upgrade.
+
 ## Not yet
 
 - The repository is public: https://github.com/XenoTechWorks/Meldra-OS/releases/tag/updates
 - No graphical updater or automatic checks; `meldra-update` is a command.
-- A failed update partway through leaves the packages it already replaced: `sudo kiln rollback` puts them back,
-  but nothing does that automatically yet.

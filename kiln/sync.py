@@ -307,6 +307,12 @@ def lock(root: Path):
     except BlockingIOError as error:
         handle.close()
         raise SyncError("another kiln is changing packages; wait for it to finish") from error
+    # No other kiln runs now, so a transaction still marked as running was cut off: undo it before going on.
+    try:
+        states.recover_interrupted(root)
+    except BaseException:
+        handle.close()
+        raise
     return handle
 
 
@@ -344,26 +350,27 @@ def install_from_repository(root: Path, index: dict, names: list[str], explicit:
         progress.advance(1)
     progress.finish()
     # Save the state first, so `kiln rollback` can undo this transaction.
-    states.save(root, [name for name in names if name in have], command_line(),
-                f"{len([n for n in names if n in have])} upgraded, {len([n for n in names if n not in have])} installed")
+    state = states.save(root, [name for name in names if name in have], command_line(),
+                        f"{len([n for n in names if n in have])} upgraded, "
+                        f"{len([n for n in names if n not in have])} installed")
     say("Processing package changes...")
     notes = []
     labels = [f"({number}/{len(names)}) {'upgrading' if name in have else 'installing'} {name}"
               for number, name in enumerate(names, 1)]
     column = max(len(label) for label in labels)
-    for label, name, path in zip(labels, names, downloads):
-        progress = tui.Progress(label, 1, label_width=column)
-        try:
-            notes += [line.strip() for line in install(path, root, upgrade=True).splitlines()[1:]]
-        except PackageError as error:
-            if tui.INTERACTIVE:
-                print()
-            raise SyncError(f"{name}: {error}") from error
-        progress.finish()
-        if name in explicit:
-            set_reason(root, name, "explicit")
-        elif name not in have:
-            set_reason(root, name, "dependency")
+    # If a package fails, or the upgrade is interrupted, every package is put back as it was (kiln/states.py).
+    with states.guarded(root, state):
+        for label, name, path in zip(labels, names, downloads):
+            progress = tui.Progress(label, 1, label_width=column)
+            try:
+                notes += [line.strip() for line in install(path, root, upgrade=True).splitlines()[1:]]
+            except PackageError as error:
+                raise SyncError(f"{name}: {error}") from error
+            progress.finish()
+            if name in explicit:
+                set_reason(root, name, "explicit")
+            elif name not in have:
+                set_reason(root, name, "dependency")
     for line in notes:
         tui.warning(line)
     for path in downloads:
@@ -381,18 +388,17 @@ def remove_packages(root: Path, targets: list[str], recursive: bool, noconfirm: 
     if not confirm("Do you want to remove these packages?", noconfirm):
         say("nothing was changed")
         return False
-    states.save(root, names, command_line(), f"{len(names)} removed")
+    state = states.save(root, names, command_line(), f"{len(names)} removed")
     say("Processing package changes...")
     column = max(len(f"({len(names)}/{len(names)}) removing {name}") for name in names)
-    for number, name in enumerate(names, 1):
-        progress = tui.Progress(f"({number}/{len(names)}) removing {name}", 1, label_width=column)
-        try:
-            remove(name, root)
-        except PackageError as error:
-            if tui.INTERACTIVE:
-                print()
-            raise SyncError(f"{name}: {error}") from error
-        progress.finish()
+    with states.guarded(root, state):
+        for number, name in enumerate(names, 1):
+            progress = tui.Progress(f"({number}/{len(names)}) removing {name}", 1, label_width=column)
+            try:
+                remove(name, root)
+            except PackageError as error:
+                raise SyncError(f"{name}: {error}") from error
+            progress.finish()
     after_transaction(root, boot_changed=False)
     return True
 

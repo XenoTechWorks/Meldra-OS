@@ -178,6 +178,12 @@ def install(package: Path, root: Path, upgrade: bool = False) -> str:
                 raise PackageError(f"file conflict: /{relative}")
             if destination.is_dir() and not destination.is_symlink():
                 raise PackageError(f"file conflict: /{relative} is a directory")
+        # A journal of the paths this install creates that no package owns yet. If the install dies partway,
+        # Kiln's recovery (kiln/states.py) removes them, so they do not linger as unowned files.
+        partial_path = database / f"{name}.partial"
+        created = [str(p.relative_to(payload)) for p in payload.rglob("*")
+                   if (p.is_file() or p.is_symlink()) and str(p.relative_to(payload)) not in old_files]
+        partial_path.write_text(json.dumps(created) + "\n", encoding="utf-8")
         for source in sorted(p for p in payload.rglob("*") if p.is_file() or p.is_symlink()):
             relative = source.relative_to(payload)
             destination = root / relative
@@ -237,6 +243,7 @@ def install(package: Path, root: Path, upgrade: bool = False) -> str:
         temporary_record = record_path.with_name(record_path.name + ".tmp")
         temporary_record.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
         temporary_record.replace(record_path)
+        partial_path.unlink(missing_ok=True)
         notes = "".join(f"\n  kept your changed {path}; the new version is {path}.kiln-new" for path in kept_config)
         if old_version is not None:
             return f"upgraded {name} {old_version} -> {version} ({len(files)} files, {removed} removed){notes}"
@@ -266,6 +273,9 @@ def remove(name: str, root: Path) -> str:
     if users:
         raise PackageError(f"cannot remove {name}; required by: {', '.join(sorted(users))}")
     record = json.loads(record_path.read_text(encoding="utf-8"))
+    # While files are being removed, the record no longer matches them: the journal says so (kiln/states.py).
+    partial_path = record_path.with_name(f"{name}.partial")
+    partial_path.write_text("[]\n", encoding="utf-8")
     for item in record["files"]:
         path = root / item["path"]
         if item.get("type") == "symlink":
@@ -274,6 +284,7 @@ def remove(name: str, root: Path) -> str:
         elif path.is_file() and _digest(path) == item["sha256"]:
             path.unlink()
     record_path.unlink()
+    partial_path.unlink()
     return f"removed {name}"
 
 

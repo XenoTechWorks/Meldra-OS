@@ -1,3 +1,4 @@
 description=Login screen (greetd)
-command=/bin/mkdir -p /var/lib/greeter /var/lib/regreet /var/log/regreet && /bin/chown greeter:greeter /var/lib/greeter /var/lib/regreet /var/log/regreet && /bin/chmod 700 /var/lib/greeter /var/lib/regreet /var/log/regreet; until /usr/bin/loginctl list-seats >/dev/null 2>&1; do /bin/sleep 0.3; done; exec /usr/sbin/greetd --config /etc/greetd/config.toml
+# Before the login screen: if a Kiln transaction was cut off (power loss mid-update), undo it first (kiln/states.py).
+command=for mark in /var/lib/kiln/states/*/incomplete; do [ -e "$mark" ] && /usr/bin/kiln recover --boot; break; done; /bin/mkdir -p /var/lib/greeter /var/lib/regreet /var/log/regreet && /bin/chown greeter:greeter /var/lib/greeter /var/lib/regreet /var/log/regreet && /bin/chmod 700 /var/lib/greeter /var/lib/regreet /var/log/regreet; until /usr/bin/loginctl list-seats >/dev/null 2>&1; do /bin/sleep 0.3; done; exec /usr/sbin/greetd --config /etc/greetd/config.toml
 respawn=yes

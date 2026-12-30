@@ -13,6 +13,7 @@
     kiln -Qdt              dependencies nothing needs any more
     kiln -U FILE.kiln...   install package files
     kiln states            the saved system states         kiln rollback [N]  undo the last transaction (or back to N)
+    kiln recover           finish undoing a transaction that was cut off (Kiln does this by itself too)
 
 Options: --needed (-S: skip packages that are already current), --noconfirm (do not ask), --root DIR.
 """
@@ -203,15 +204,13 @@ def run_upgrade(targets: list[str], options: dict) -> int:
             with tarfile.open(target, "r:*") as archive:
                 names.append(tomllib.load(archive.extractfile("KILN.toml"))["package"]["name"])
         have = sync.installed(root)
-        states.save(root, [name for name in names if name in have], sync.command_line(),
-                       f"{len(names)} package file(s) installed")
-        for target in targets:
-            print(install(Path(target), root, upgrade=True))
-            with tarfile.open(target, "r:*") as archive:
-                manifest = tomllib.load(archive.extractfile("KILN.toml"))
-            name = manifest["package"]["name"]
-            sync.set_reason(root, name, "explicit")
-            boot_changed |= name in sync.BOOT_PACKAGES
+        state = states.save(root, [name for name in names if name in have], sync.command_line(),
+                            f"{len(names)} package file(s) installed")
+        with states.guarded(root, state):
+            for target, name in zip(targets, names):
+                print(install(Path(target), root, upgrade=True))
+                sync.set_reason(root, name, "explicit")
+                boot_changed |= name in sync.BOOT_PACKAGES
         sync.after_transaction(root, boot_changed)
     return 0
 
@@ -225,8 +224,20 @@ def run_states(argv: list[str]) -> int:
             root = Path(next(arguments, "/"))
         elif argument == "--noconfirm":
             noconfirm = True
+        elif argument == "--boot":
+            pass
         else:
             words.append(argument)
+    if words[0] == "recover":
+        # Run at boot as well (`kiln recover --boot`, quiet when there is nothing to do).
+        if not states.interrupted(root):
+            if "--boot" not in argv:
+                tui.note("no transaction was cut off: there is nothing to recover")
+            return 0
+        need_root(root)
+        handle = sync.lock(root)        # taking the lock recovers (kiln/sync.py)
+        handle.close()
+        return 0
     if words[0] == "states":
         rows = states.describe(root)
         if not rows:
@@ -250,7 +261,7 @@ def run_states(argv: list[str]) -> int:
 
 
 def main(argv: list[str]) -> int:
-    if argv and argv[0] in ("states", "rollback"):
+    if argv and argv[0] in ("states", "rollback", "recover"):
         try:
             return run_states(argv)
         except (sync.SyncError, states.StateError, PackageError, OSError, ValueError) as error:
