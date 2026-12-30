@@ -32,7 +32,11 @@ export PATH="$BUILD/triplet-tools:$PATH"
 export OBJDUMP=objdump AR=ar NM=nm RANLIB=ranlib
 # The build machine's g++ may default to C++20, which gcc 15's own sources (libcody) predate.
 # (Only for the compiler itself: libstdc++, built for the target, picks its own standard per file.)
-export CC_FOR_TARGET="$CC" CXX_FOR_TARGET="$CXX" GCC_FOR_TARGET="$CC"
+# The target libraries are compiled by the build machine's gcc, whose <cpuid.h> can be newer than gcc 15's
+# libgcc expects (gcc 16 renamed bit_AMX_TRANSPOSE): give them gcc 15's own copy of that one header.
+mkdir -p "$BUILD/gcc15-cpuid" && cp "$SRC/gcc/config/i386/cpuid.h" "$BUILD/gcc15-cpuid/"
+export CC_FOR_TARGET="$CC -isystem $BUILD/gcc15-cpuid" CXX_FOR_TARGET="$CXX -isystem $BUILD/gcc15-cpuid" \\
+       GCC_FOR_TARGET="$CC -isystem $BUILD/gcc15-cpuid"
 export CXX="$CXX -std=gnu++17" CC_FOR_BUILD=gcc CXX_FOR_BUILD="g++ -std=gnu++17"
 export AR_FOR_TARGET=ar AS_FOR_TARGET=as LD_FOR_TARGET=ld NM_FOR_TARGET=nm RANLIB_FOR_TARGET=ranlib \\
        STRIP_FOR_TARGET=strip OBJDUMP_FOR_TARGET=objdump READELF_FOR_TARGET=readelf

@@ -79,8 +79,9 @@ What people reach for in the first hour, on every desktop. Checked on the GNOME 
   opens port 22), git, GnuPG with pinentry, manual pages (`man`), make, Perl.
 - [x] WireGuard tools, OpenVPN with its NetworkManager plugin (and its GNOME Settings page), power profiles
   (power-profiles-daemon, `balanced` by default). No VPN connection tried yet.
-- [ ] A C compiler on the installed system: `sudo kiln -S gcc` (binutils, gcc 15.2.0 for C and C++); glibc's
-  headers already stay on the images.
+- [x] A C compiler: gcc 15.2.0 (C and C++) and binutils 2.47 as packages, not on the images; glibc's headers stay
+  on them. Installed into the GNOME image's root, it compiled and ran C (with libm) and threaded C++, and make ran.
+  - [ ] Publish gcc and the other new packages in the update repository, so `sudo kiln -S gcc` finds them.
 - [ ] 32-bit libraries for Steam and Wine: needs an i686 build of glibc, Mesa and their dependencies.
 
 ### M1 — Accessibility, website, login, boot output
